@@ -1,6 +1,6 @@
 ---
 name: build
-description: Execute a /blueprint plan — work through TODO/ task by task with tiered coordination. The head model orchestrates, reviews, and owns git; implementation workers (opus, or sonnet for fully specified sub-tasks) do the TDD edits. One task = one PR (~300 lines), one sub-task = one atomic commit; checkboxes updated as commits land; TODO/ edits proposed to the user before applying. e.g. /build, /build 03, /build 03.2.
+description: Execute a /blueprint plan — work through TODO/ task by task with tiered coordination. The head model orchestrates, reviews, and owns git; implementation workers (opus, or sonnet for fully specified sub-tasks) do the TDD edits. One task = one PR (~300 lines suggested), one sub-task = one atomic commit; checkboxes updated as commits land; TODO/ edits proposed to the user before applying. e.g. /build, /build 03, /build 03.2.
 ---
 
 ## Help
@@ -14,7 +14,7 @@ verbatim and **stop — do not execute the skill**.
   Execute a /blueprint plan — work through TODO/ task by task with tiered
   coordination. The head model orchestrates, reviews, and owns git;
   implementation workers (opus, or sonnet for fully specified sub-tasks)
-  do the TDD edits. One task = one PR (~300 lines), one sub-task = one
+  do the TDD edits. One task = one PR (~300 lines suggested), one sub-task = one
   atomic commit; checkboxes updated as commits land; TODO/ edits proposed
   to the user before applying.
 
@@ -88,8 +88,8 @@ For each unchecked sub-task, in order:
    worker via `SendMessage` — don't respawn fresh.
 3. **Verify** yourself: run the full check (test + lint) and show it green.
 4. **Commit** (approval-gated): re-verify branch + cwd, propose the atomic
-   commit per the repo's convention. In stage-only repos (e.g. Acme
-   core): stage, never commit.
+   commit per the repo's convention. In stage-only repos: stage, never
+   commit.
 5. **Tick the box** in `TODO/taskNN-*.md` and fold that edit into the same
    commit. Progress lives in the plan, not in chat.
 
@@ -99,8 +99,9 @@ When reality diverges — wrong name, missing dep, task too big, new info:
 
 - Propose the edit in ≤3 lines (`taskNN: <what changes and why>`), wait for
   the user's OK, then apply to the task file and README.
-- A task trending past ~300 changed lines gets a split proposal **before**
-  it grows, not a bigger PR.
+- A task trending well past ~300 changed lines may warrant a split proposal
+  **before** it grows — suggest it, but a bigger PR is fine if it stays
+  coherent.
 - Never silently deviate from the plan while leaving TODO/ stale.
 
 ## Finish a task
@@ -109,7 +110,7 @@ When reality diverges — wrong name, missing dep, task too big, new info:
 2. Final commit bundles remaining doc/TODO updates (README status → `[x]`).
    Never a standalone doc-only commit.
 3. Offer push + `gh pr create` per the repo's git policy — exact commands,
-   wait for approval, never merge. PR body notes size if >300 lines and why.
+   wait for approval, never merge.
 4. Invoke the **`handoff`** skill (`merged` if the PR merged this session).
    Recommend `/clear` before the next `/build` — task files are written for
    zero context on purpose.
