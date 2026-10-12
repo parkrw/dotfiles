@@ -47,6 +47,9 @@
       "Bash(rm:*)",
       "Bash(rmdir:*)"
     ],
+    "additionalDirectories": [
+      "~/Developments/work/acme"
+    ],
     "defaultMode": "auto"
   },
   "disableClaudeAiConnectors": true,
