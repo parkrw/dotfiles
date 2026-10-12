@@ -48,7 +48,8 @@
       "Bash(rmdir:*)"
     ],
     "additionalDirectories": [
-      "~/Developments/work/acme"
+      "~/Developments/work/acme",
+      "~/Developments/progrums"
     ],
     "defaultMode": "auto"
   },
