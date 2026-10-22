@@ -25,7 +25,8 @@
       "Bash(tmux send-keys:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(ssh core.example.com:*)"
+      "Bash(ssh core.example.com:*)",
+      "Bash(ssh ops.example.com:*)"
     ],
     "deny": [
       "mcp__clickup",
