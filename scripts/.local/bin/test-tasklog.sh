@@ -90,6 +90,9 @@ out=$(cd "$T/core" && printf '%s' "$text" | "$BIN/worklog" event platform-overvi
 got=$(sql "$TASKLOG_DIR/work.db" "SELECT text FROM events WHERE kind = 'note'")
 [[ "$got" == "$text" ]] && ok "stdin text lands byte for byte" || ko "stdin text lands byte for byte" "$got"
 out=$(cd "$T/core" && printf 'keep "hide" off\n' | "$BIN/worklog" decide platform-overview - --by human --quote "don't hide it" 2>&1) && ok "decide reads stdin" || ko "decide reads stdin" "$out"
+run "event takes no text"                     "$T/core" 0 "$BIN/worklog" event platform-overview P6 started
+run "a text-less event logs its kind alone"   "$T/core" 0 "$BIN/worklog" log platform-overview P6
+[[ "$out" == *"  P6  started" ]] && ok "a text-less event logs its kind alone (line)" || ko "a text-less event logs its kind alone (line)" "$out"
 CLAUDE_CODE_SESSION_ID=sess-1 run "event records the session" "$T/core" 0 "$BIN/worklog" event platform-overview P5 review "round 1: 2 findings"
 got=$(sql "$TASKLOG_DIR/work.db" "SELECT session FROM events WHERE kind = 'review'")
 [[ "$got" == sess-1 ]] && ok "the session id is stored" || ko "the session id is stored" "$got"
@@ -131,7 +134,9 @@ has "an unmatched flake stays unseen"         "panel-table padding     0"
 run "flakes belong to their repo"             "$T/van"  0 "$BIN/vanlog" flake list
 [[ -z "$out" ]] && ok "flakes belong to their repo (empty)" || ko "flakes belong to their repo (empty)" "$out"
 run "flake rm"                                "$T/core" 0 "$BIN/worklog" flake rm "panel-table padding"
-run "flake rm of an unknown id fails"         "$T/core" 1 "$BIN/worklog" flake rm "panel-table padding"
+run "flake add of a padded id"                "$T/core" 0 "$BIN/worklog" flake add " padded id "
+run "flake rm takes the id flake add took"    "$T/core" 0 "$BIN/worklog" flake rm " padded id "
+run "flake rm of an unknown id fails"        "$T/core" 1 "$BIN/worklog" flake rm "panel-table padding"
 
 # Brief
 run "brief renders" "$T/core" 0 "$BIN/worklog" brief platform-overview P5
