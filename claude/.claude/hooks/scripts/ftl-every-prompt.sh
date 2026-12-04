@@ -4,10 +4,14 @@
 # A hook cannot invoke a skill, only ask for it, so this is an instruction, not
 # a guarantee. Slash commands pass untouched: /ftl itself, and any other skill
 # the human chose for the turn.
+# The headless reviewer review-branch.sh starts sets CLAUDE_REVIEWER and is
+# skipped: it reads a diff with no Skill tool, so the instruction only spends
+# its capped tool calls.
 # Kill switch: ~/.claude/hooks/.no-ftl-every-prompt
 source "$HOME/.claude/hooks/scripts/common.sh"
 
 check_disabled
+[[ -z "${CLAUDE_REVIEWER:-}" ]] || exit 0
 require_jq
 read_input
 
