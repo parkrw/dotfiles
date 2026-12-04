@@ -127,6 +127,18 @@ class Gate(unittest.TestCase):
                 out = self.load(session)
                 self.assertEqual([n for n in ("check.md", "ship.md", "help.md") if first_line(n) in out], want)
 
+    def test_help_inlines_help_md_alone_and_leaves_the_session_mode(self):
+        self.start("ship")
+        for args in ("--help", "help", "-h"):
+            with self.subTest(args=args):
+                self.start(args)
+                out = self.load("s1")
+                self.assertIn(first_line("help.md"), out)
+                self.assertNotIn(first_line("check.md"), out)
+                self.assertNotIn(first_line("ship.md"), out)
+        self.write_transcript([read_result("check.md")])
+        self.check(["git push"], "deny")
+
     def test_loader_prints_nothing_without_a_mode_or_for_a_path_like_session(self):
         self.start("ship", "real")
         self.assertEqual(self.load("unknown"), "")

@@ -30,10 +30,11 @@ session=${session//[^a-zA-Z0-9_-]/}
 
 args="${args#"${args%%[![:space:]]*}"}"
 args="${args%"${args##*[![:space:]]}"}"
-# The dispatch in skills/ftl/SKILL.md. Help leaves the mode alone: it runs
+# The dispatch in skills/ftl/SKILL.md. ftl-last holds this invocation's mode,
+# help included, for skills/ftl/load.py. Help leaves ftl-mode alone: it runs
 # nothing, so the session is still doing whatever it was.
 case "$args" in
-  --help|help|-h)   exit 0 ;;
+  --help|help|-h)   mode=help ;;
   "")               mode=check ;;
   ship|"ship --integrate") mode=ship ;;
   *" --ship")       mode=task-ship ;;
@@ -43,5 +44,7 @@ esac
 
 STATE_DIR="$HOOKS_DIR/state"
 mkdir -p "$STATE_DIR"
-find "$STATE_DIR" -name 'ftl-mode-*' -type f -mtime +7 -delete 2>/dev/null || true
+find "$STATE_DIR" \( -name 'ftl-mode-*' -o -name 'ftl-last-*' \) -type f -mtime +7 -delete 2>/dev/null || true
+printf '%s\n' "$mode" > "$STATE_DIR/ftl-last-$session"
+[[ "$mode" == help ]] && exit 0
 printf '%s\n%s\n' "$mode" "$(jq -r '.prompt_id // ""' <<<"$INPUT")" > "$STATE_DIR/ftl-mode-$session"
