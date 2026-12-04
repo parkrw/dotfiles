@@ -226,10 +226,13 @@ Unverified either.
   clears each job. NEVER run CI, a test suite, a linter, or a formatter — you
   read, the author runs. Say so plainly when the repo has no CI.
 - Docs. A limit, flag, or behaviour stated in two places where only one moved
-  is a finding.
-
-Budget: at most 25 tool calls. At 20, stop and report. Over-budget is worse
-than incomplete.
+  is a finding. So is a doc line this diff edits that the code or another doc
+  contradicts, and a doc that still describes behaviour this diff changed.
+  Proof quotes the doc line and the code or doc line it disagrees with.
+DOCS_PLACEHOLDER
+Budget: at most 25 tool calls, plus one Read for each doc under "Docs this
+diff edits" and "Docs that describe the changed code" above. At 20 plus that
+count, stop and report. Over-budget is worse than incomplete.
 
 ACCEPTED_RISKS_PLACEHOLDER
 
@@ -269,6 +272,14 @@ $(cat "$accept_file")"
   echo "review-branch: loaded accepted risks from $accept_file" >&2
 fi
 prompt="${prompt/ACCEPTED_RISKS_PLACEHOLDER/$accept_section}"
+
+# The docs to check are picked here, not by the reviewer, because finding them
+# spends the capped tool calls and a lower-effort reviewer skips that step.
+# Best-effort: a helper failure reviews without the list rather than blocking.
+docs_section=$(python3 "$SCRIPT_DIR/review-docs.py" "$worktree" "$base" "$tip" 2>/dev/null) ||
+  { echo "review-branch: docs list not built — reviewing without it" >&2; docs_section=""; }
+[[ -n "$docs_section" ]] && echo "review-branch: docs to check:"$'\n'"$docs_section" >&2
+prompt="${prompt/DOCS_PLACEHOLDER/"$docs_section"}"
 
 # Detect the author's model and effort from the session transcript (best-effort).
 caller_model=""
