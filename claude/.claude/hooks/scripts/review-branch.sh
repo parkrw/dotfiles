@@ -228,7 +228,10 @@ Unverified either.
 - Docs. A limit, flag, or behaviour stated in two places where only one moved
   is a finding. So is a doc line this diff edits that the code or another doc
   contradicts, and a doc that still describes behaviour this diff changed.
-  Proof quotes the doc line and the code or doc line it disagrees with.
+  Proof quotes the doc line and the code or doc line it disagrees with. For
+  each doc line the diff edits, Grep the code for every concrete thing it
+  claims (a UI string, an order, a field or flag name, a number) and compare,
+  including in files the diff does not touch.
 DOCS_PLACEHOLDER
 Budget: at most 25 tool calls, plus one Read for each doc under "Docs this
 diff edits" and "Docs that describe the changed code" above. At 20 plus that
