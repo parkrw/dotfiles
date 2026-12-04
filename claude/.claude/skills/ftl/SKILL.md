@@ -6,7 +6,7 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/load.py:*)
 
 ## Help
 
-If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, read `${CLAUDE_SKILL_DIR}/help.md`, print its block verbatim and **stop - do not execute the skill**.
+If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block of `help.md` verbatim - under Mode files at the end of this skill, or read from `${CLAUDE_SKILL_DIR}/help.md` when it is not there - and **stop - do not execute the skill**.
 
 ---
 
@@ -14,6 +14,7 @@ Run from the repo root. Every step prints the line that shows its result, so the
 
 The modes past Orient live in files beside this one, in `${CLAUDE_SKILL_DIR}`. `load.py` prints the files the session's mode needs under Mode files at the end of this skill, from the mode `ftl-mode.sh` recorded, never from the arguments. A file the mode needs that is not printed there - the hook was off, or the mode changed - is read whole, from line 1, with the Read tool before the mode's first step. Then print `ftl files: <files>`:
 
+- Help: `help.md`.
 - Orient: none.
 - Check: `check.md`.
 - Ship and Task to PR: `check.md` and `ship.md`.
