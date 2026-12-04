@@ -339,7 +339,7 @@ review_fallback=""
 # tokens; without it a re-review within the cache TTL reuses the whole prefix.
 # The reviewer runs git diff/log/status itself and needs neither.
 run_review_claude() {
-  cd "$worktree" && CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 claude -p "$prompt" \
+  cd "$worktree" && CLAUDE_REVIEWER=1 CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1 claude -p "$prompt" \
     ${review_model:+--model "$review_model"} \
     ${review_effort:+--effort "$review_effort"} \
     ${review_fallback:+--fallback-model "$review_fallback"} \
