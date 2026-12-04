@@ -1,0 +1,74 @@
+<!-- ftl-mode-file: check.md -->
+
+# Check - `/ftl`
+
+Every item is pass or fail with the output line that shows it. Do not hand off with an open item: fix it, or name it as left out and why.
+
+## 1. Shape
+
+- `git status --short` and `git diff --cached --stat`. The diff is one behavior. A second behavior is a second PR.
+- If the repo keeps a CHANGELOG, write its fragment first (section 5). If the line cannot say what a customer or staffer now gets, the change is not shaped yet.
+- An adjacent smell becomes one line at the end of the handoff.
+- `git fetch origin`, then `git log --oneline HEAD..origin/HEAD`. Output means the branch is behind: apply Orient step 4.
+
+## 2. Definition of done
+
+Run the commands from Orient step 3, from the repo root, each with its pass line, except any that runs a whole test suite - a root `npm test`, a workspace's whole `test` script, the whole e2e project. No session runs the full suite; CI runs it on the push. Then:
+
+- Run only the tests directly related to the diff: the test files it adds or changes, plus the test files that import or name each changed source file (grep the test tree for its module path and basename). Print `related tests: <files> - <why>`, or `related tests: none - <why>` when no test touches the change. Run them with the repo's runner for those files, passing the files, as `suite <runner> <files>`, in the background, and wait for it. `suite` holds one of a few machine-wide slots, so parallel sessions take turns instead of loading the machine into timeouts. It ends with `suite: exit X, N new, M known, waited Ws`, after one `NEW RED` or `KNOWN RED` line per failing test id:
+  - `KNOWN RED`: a registered flake. Report it with the summary line and do not chase it.
+  - `NEW RED`: the work stops - no review, no push - and the hand-off reports its test id and the summary line. A red this diff caused is fixed as a finding, and the related tests run again; one it did not cause waits for the human, who registers flakes.
+  - The run passes on exit 0, or on a non-zero exit whose output shows no failure but its `KNOWN RED` ids. A failure `suite` did not list - a coverage threshold, an unhandled error, a runner whose failures it cannot parse - counts as a `NEW RED`.
+- `git diff --cached | grep -nE '^\+.*\.(skip|only)\('` prints nothing.
+- A bug fix carries a test that failed before the fix. Name the test.
+- Where a touched workspace has a `test:coverage` script, run it on the related test files only, with a JSON report - vitest: `--coverage.reporter=json --coverage.reportsDirectory=<scratch>/cov-<workspace>`; c8: `--reporter=json --reports-dir=<scratch>/cov-<workspace>`; nyc: `--reporter=json --report-dir=<scratch>/cov-<workspace>` - and `diff-uncovered origin/<default> <scratch>/cov-*/coverage-final.json` prints only its count line. It judges committed, staged and unstaged lines alike, so run it before the commit. Each `path:line` it prints is an added line no test executed: it gets a test, or a hand-off line saying why it cannot execute. Each `path:line branch` is an added line holding a branch arm no test took: it gets a test that takes that arm, or a hand-off line saying why the arm cannot be taken. A `no report covers:` line names changed source no report saw: take a report for its workspace, or write a hand-off line naming the file and why it has none.
+- Where the repo commits generated output - a manifest, a hash file, a built sheet - rerun its generator after the last edit. `git status --short` then lists nothing new, or the file it rewrote joins this commit.
+- If the rules file demands a spelling, `git diff --cached | grep -nE '^\+.*\b(licence|colour|behaviour|organis|initialis|centre|cancelled|catalogue|analyse|favour|honour)'` prints nothing for US spelling. A mechanical checker rarely covers spelling; this grep is the spot check.
+- If the rules file names a running stack you may restart, restart it and read its log. Paste anything that is not a clean boot.
+- If the repo has end-to-end tests (the directory the e2e command from Orient step 3 runs), grep them for every class, role name, label text, test id and option the diff renames, removes or restyles. Each hit is a spec to update on this branch, though it sits outside the diff. Then, when the diff touches UI source or an API route, run the e2e specs the grep hit and those that drive the touched pages or routes - never the whole e2e project - in the project CI runs without live vendors, as `suite <command> <specs>`, before review round 1; a failure is a `NEW RED`. A grep finds a renamed selector, not a changed status code or a hidden list.
+
+## 3. Docs
+
+`git diff --cached --name-only`, then grep the docs index (Orient step 2) for each touched module's name and for the behavior's nouns. A doc that describes the changed behavior and does not reflect the change fails. An endpoint change updates the API reference if the repo has one.
+
+Then grep the body of every doc, `git grep -n -w -e '<name>' -- '*.md'`, for each prop, class, component, flag and function name the diff adds, renames or removes. A doc line that names one is a second statement of the fact and moves in the same commit.
+
+A doc line this diff adds states the rule, not the list of callers or cases that follow it: a list goes stale the next time a caller changes. An existing list that has to change is rebuilt from a grep of the callers, not from memory.
+
+## 4. Code and prose spot check
+
+- Module header states the domain problem and its constraint, if the codebase does that. Every other comment is a WHY: a hidden constraint, an invariant, a workaround for a named bug. Delete a comment that restates the line under it.
+- Match the surrounding code's construction style: how classes hide state, how collaborators are injected, where wired objects come from.
+- No new dependency. Adding a package is a design decision to raise with the lead before the PR.
+- Tests match the neighboring files' runner and fixtures. A test name is a behavior sentence. Assert outcomes; asserting call shape tests the test.
+- If the repo has a prose checker, run it. Fix its notes in touched lines even when they do not fail.
+
+## 5. Changelog
+
+Never edit `CHANGELOG.md`. The entry is one new fragment file in `changelog.d/`, named and shaped the way `changelog.d/README.md` says; its line follows the shape measured in Orient step 3: prefix, scope, issue reference. The line says what the reader can now do or rely on. A scope that is not in the count needs a reason.
+
+A repo with `CHANGELOG.md` and no fragment tooling gets it set up first, as its own commit ahead of the change, the way CloudKey core does it (`~/Developments/work/ck/programmin/core`: `changelog.d/README.md`, `scripts/changelog/`, the `changelog*` scripts in `package.json`, the CI job in `.github/workflows/ci.yml`): a README spec, an assemble script that folds the fragments into a dated section at release and deletes them, a guard that fails a PR whose `CHANGELOG.md` differs from what assemble writes, and tests for both, in the repo's own language and runner with no new dependency. The hand-off names that commit so the lead can split it out.
+
+## 6. Commit subject
+
+- Subject: the measured shape - case, length, prefix. It states what the reader can now rely on. Close the issue from the subject or the PR body the way the lead does.
+- No commit body.
+- If CI judges the PR description, write the PR body under the repo's prose rules.
+- No `Co-authored-by`, no `Claude-Session`.
+
+## 7. Hand off
+
+Run the local half yourself: `git switch -c <branch>` when on the default branch, named as measured in Orient step 3, then `git add <path>... && git commit -m '<subject>'`. A subject with an apostrophe goes in double quotes and carries no `$` or backtick. Write the PR body to `<body-file>` and take `<title>`, both defined below, then print the remote half for the human, placeholders filled in:
+
+```
+git push -u origin <branch>
+gh pr create --title '<title>' --body-file <body-file>
+```
+
+When Orient step 2b printed a plan, record this task's status before printing: `tasklog state <plan> <code> <state> --branch <branch> --head <sha>`, `<state>` being `blocked` when a `NEW RED` stopped the work and `building` otherwise.
+
+`<body-file>` is `ftl-pr-body-<repo>-<branch-slug>.md` in the session's scratchpad directory, or in `$TMPDIR` when the session has none. It sits outside the tree and outside `.git`; `<branch-slug>` is `<branch>` with each `/` as `-`, so no two branches share one.
+
+`<title>` is the line of the `changelog.d` fragment this branch adds, read from the file, never written: `head -n1 <worktree>/changelog.d/<fragment>.md`. A squash merge lands it, so a commit subject is never the title. With no fragment, the subject follows step 6. The write gate denies a title that differs from the fragment line or runs past 50 characters.
+
+Then one line per adjacent smell found, and nothing else.

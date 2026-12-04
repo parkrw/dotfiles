@@ -116,6 +116,11 @@
           },
           {
             "type": "command",
+            "command": "~/.claude/hooks/scripts/ftl-mode-gate.py",
+            "timeout": 5
+          },
+          {
+            "type": "command",
             "command": "~/.claude/hooks/scripts/git-state-inject.sh",
             "timeout": 5
           },

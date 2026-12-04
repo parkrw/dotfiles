@@ -37,6 +37,7 @@ case "$args" in
   "")               mode=check ;;
   ship|"ship --integrate") mode=ship ;;
   *" --ship")       mode=task-ship ;;
+  "--row "*" ship") mode=ship ;;
   *)                mode=orient ;;
 esac
 
