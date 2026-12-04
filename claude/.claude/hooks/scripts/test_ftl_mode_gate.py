@@ -113,6 +113,33 @@ class Gate(unittest.TestCase):
         self.check(["echo 'git commit -m x'", "claude-review-stats --json", "grep -n 'git push' f",
                     "cat > f <<'EOF'\ngit push\nEOF"], "defer")
 
+    def load(self, session):
+        p = subprocess.run([os.path.join(SKILL, "load.py"), session], capture_output=True, text=True, env=self.env())
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
+
+    def test_loader_prints_the_files_the_recorded_mode_runs(self):
+        for i, (args, want) in enumerate([("ship", ["check.md", "ship.md"]), ('"task" --ship', ["check.md", "ship.md"]),
+                                          ("", ["check.md"]), ('"task"', []), ("--row plan-a T3", [])]):
+            with self.subTest(args=args):
+                session = f"l{i}"
+                self.start(args, session)
+                out = self.load(session)
+                self.assertEqual([n for n in ("check.md", "ship.md", "help.md") if first_line(n) in out], want)
+
+    def test_loader_prints_nothing_without_a_mode_or_for_a_path_like_session(self):
+        self.start("ship", "real")
+        self.assertEqual(self.load("unknown"), "")
+        self.assertEqual(self.load("../state/ftl-mode-real"), "")
+        self.assertEqual(self.load("$(touch x)"), "")
+
+    def test_the_skill_expansion_with_inlined_files_satisfies_the_gate(self):
+        self.start("ship")
+        expansion = json.dumps({"type": "user", "isMeta": True, "message": {"role": "user", "content": [
+            {"type": "text", "text": "Base directory for this skill: ...\n\n# Mode files\n\n" + self.load("s1")}]}})
+        self.write_transcript([expansion])
+        self.check(["git commit -m x", "claude-review -C /w", "git push"], "defer")
+
     def test_kill_switch_and_missing_transcript_let_it_run(self):
         self.start("ship")
         os.remove(self.transcript)

@@ -1,6 +1,7 @@
 ---
 name: ftl
 description: Follow the leader. Working method for a repo someone else owns, derived from that repo at run time - its rules file, its docs, its CI, and the lead's own commits. `/ftl <task>` orients - for a change, first creates and enters a worktree when on the default branch or a detached HEAD, then indexes docs/ by heading, reads only the sections the task touches, measures the lead's commit and CHANGELOG conventions. `/ftl` alone is the pre-handoff checklist - definition of done, docs, CHANGELOG line, commit subject, commit, then the push and gh commands for the human to run. `/ftl ship` creates and enters a worktree when on the default branch or a detached HEAD, fetches, commits, runs `pull --ff-only` in the default checkout and the rebase or merge itself, resolves conflicts, runs `claude-review` in a loop until it passes, then pushes, opens a PR ready for review, and waits until CI is green and GitHub would allow the squash merge, fixing what fails, then prints the squash-merge command for you to run. `/ftl <task> --ship` does all of it in one command - orient, build, then ship - stopping only for a decision the build cannot make alone. Local git writes run as the write gate allows; push and gh run only in Ship. e.g. /ftl "zerto logout url #282", /ftl, /ftl ship, /ftl "fix the logout redirect #301" --ship, /ftl --row fan-a1b2 T3 --ship (a tasklog row), /ftl --help.
+allowed-tools: Bash(${CLAUDE_SKILL_DIR}/load.py:*)
 ---
 
 ## Help
@@ -11,7 +12,7 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, read `${CLAUDE_SKILL_DIR}/
 
 Run from the repo root. Every step prints the line that shows its result, so the next step can rely on what is on screen. `$ARGUMENTS` starting `--row <plan> <code>` names a tasklog row as the task (§ 2b Row), and what follows is read as below: `--ship` runs Task to PR, `ship` runs Ship, nothing runs Orient. Otherwise, `$ARGUMENTS` of exactly `ship`, or the retired `ship --integrate`, runs Ship; empty runs Check; anything else ending in ` --ship` runs Task to PR with the rest as the task; anything else is the task for Orient.
 
-The modes past Orient live in files beside this one, in `${CLAUDE_SKILL_DIR}`. Before a mode's first step, read each file it needs whole, from line 1, with the Read tool, then print `ftl files: <files>`:
+The modes past Orient live in files beside this one, in `${CLAUDE_SKILL_DIR}`. `load.py` prints the files the session's mode needs under Mode files at the end of this skill, from the mode `ftl-mode.sh` recorded, never from the arguments. A file the mode needs that is not printed there - the hook was off, or the mode changed - is read whole, from line 1, with the Read tool before the mode's first step. Then print `ftl files: <files>`:
 
 - Orient: none.
 - Check: `check.md`.
@@ -141,3 +142,7 @@ For a task that needs no steer. One command from task to a PR whose CI is green.
 1. Orient steps 0, 1, 2, 2a, 2b, 3 and 5 for the task. Skip step 4: Ship fetches and integrates, so nothing is printed for the human and nothing waits. Step 0's restore and clean line waits for Ship step 5, which prints it.
 2. Build the task in `worktree` against Orient step 2a's traps. When the task leaves a decision open - scope it does not settle, an amount under the Visual work rules (variants or a slider page), a choice between two behaviors - take the recommendation when you hold one, as Orient step 5 says; otherwise stop with one question or the variants. After the answer, carry on from here; no second command.
 3. Ship from step 2.
+
+# Mode files
+
+!`"${CLAUDE_SKILL_DIR}/load.py" ${CLAUDE_SESSION_ID}`
