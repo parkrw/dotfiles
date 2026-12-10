@@ -26,6 +26,7 @@
   let stage, cuts, size, lines, duration
   let now = 0
   const errors = []
+  const scenes = []
 
   function layout() {
     const base = Number(stage.dataset.rate ?? 1)
@@ -47,8 +48,11 @@
       const last = line.n === lines.length
       const on = local >= 0 && (now < line.end + line.hold || last)
       line.el.classList.toggle('is-on', on)
-      if (on) for (const a of line.el.demoAnimations) a.currentTime = local * line.rate * 1000
+      line.on = on
+      line.local = local * line.rate
+      if (on) for (const a of line.el.demoAnimations) a.currentTime = line.local * 1000
     }
+    for (const draw of scenes) draw(now, lines)
     return now
   }
 
@@ -163,5 +167,5 @@
     }
   })
 
-  window.demo = { ready, seek }
+  window.demo = { ready, seek, onSeek: (draw) => scenes.push(draw) }
 })()

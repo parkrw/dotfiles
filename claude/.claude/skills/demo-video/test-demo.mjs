@@ -100,6 +100,27 @@ test('data-hold keeps a cut on screen under the next one, its animations at thei
   assert.equal(pixel(unheld, 12, 310), 'black')
 })
 
+test('a canvas drawn from onSeek shows each cut at its own authored time', () => {
+  const canvas = PAGE.replace('<div class="box"></div>', '<canvas width="320" height="180"></canvas>').replace(
+    '</main>',
+    `</main><script>
+      demo.onSeek((time, cuts) => {
+        const g = document.querySelector('canvas').getContext('2d')
+        g.clearRect(0, 0, 320, 180)
+        g.fillStyle = '#f00'
+        g.fillRect(cuts[0].local * 300, 0, 20, 180)
+        if (cuts[1].on) document.querySelector('.blue').style.left = cuts[1].local * 80 + 'px'
+      })
+    </script>`,
+  )
+  const file = ok('render', project(canvas), '--fps', '10')
+  assert.equal(pixel(file, 0, 10), 'red')
+  assert.equal(pixel(file, 5, 160), 'red')
+  assert.equal(pixel(file, 5, 10), 'black')
+  assert.equal(pixel(file, 15, 60), 'black')
+  assert.equal(pixel(file, 15, 100), 'blue')
+})
+
 test('two renders of one page are the same bytes', () => {
   const dir = project()
   const first = sha(ok('render', dir, '--fps', '10', '--out', join(dir, 'a.mp4')))
