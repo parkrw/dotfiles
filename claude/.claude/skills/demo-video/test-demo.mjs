@@ -169,3 +169,67 @@ test('sheet writes one PNG, three frames wide', () => {
   const png = readFileSync(file)
   assert.equal(png.readUInt32BE(16), 12 * 2 + 160 * 3 + 8 * 2)
 })
+
+test('help lists the commands, and a command\'s options without a directory', () => {
+  const all = demo('help')
+  assert.equal(all.status, 0)
+  assert.match(all.stdout, /^ {2}motion /m)
+  const one = demo('strip', '--help')
+  assert.equal(one.status, 0)
+  assert.match(one.stdout, /--window S/)
+  assert.equal(demo('help', 'nope').status, 2)
+})
+
+const HELD = PAGE.replace('data-duration="2" data-rate="2"', 'data-duration="3"')
+const motion = (...args) => JSON.parse(ok('motion', ...args, '--json'))
+const slide = (keyframes) => PAGE.replace('to { left: 300px; }', keyframes)
+
+test('motion reports a cut that never changes as a dead hold, and nothing else', () => {
+  const { holds, stalls, jumps } = motion(project(HELD))
+  assert.deepEqual(holds, [{ start: 1, end: 4, seconds: 3, cut: 2, dead: true }])
+  assert.deepEqual(stalls, [])
+  assert.deepEqual(jumps, [])
+  assert.deepEqual(motion(project(HELD), '--dead', '5').holds.map((hold) => hold.dead), [false])
+})
+
+test('motion reports a move that stops for three frames as a stall', () => {
+  const { stalls, jumps } = motion(project(slide('40% { left: 120px; } 50% { left: 120px; } to { left: 300px; }')))
+  assert.deepEqual(stalls.map(({ at, cut }) => ({ at: at.toFixed(2), cut })), [{ at: '0.43', cut: 1 }])
+  assert.deepEqual(jumps, [])
+})
+
+test('motion reports a box that skips ahead in one frame as a jump', () => {
+  const { stalls, jumps } = motion(project(slide('49.99% { left: 30px; } 50% { left: 180px; } to { left: 210px; }')))
+  assert.deepEqual(jumps.map(({ at, cut }) => ({ at, cut })), [{ at: 0.5, cut: 1 }])
+  assert.deepEqual(stalls, [])
+})
+
+test('motion reads a video file, splitting it at its hard cut', () => {
+  const file = ok('render', project(HELD))
+  const { cuts, holds } = motion(file)
+  assert.deepEqual(cuts.map(({ n, start, end }) => ({ n, start, end })), [
+    { n: 1, start: 0, end: 1 },
+    { n: 2, start: 1, end: 4 },
+  ])
+  assert.deepEqual(holds.map(({ start, end, cut, dead }) => ({ start, end, cut, dead })), [{ start: 1, end: 4, cut: 2, dead: true }])
+})
+
+const width = (file) => readFileSync(file).readUInt32BE(16)
+
+test('strip writes a PNG per cut entrance, five frames to a row', () => {
+  const dir = project()
+  const files = ok('strip', dir).split('\n')
+  assert.deepEqual(files, [join(dir, 'out', 'strips', 'cut-01.png'), join(dir, 'out', 'strips', 'cut-02.png')])
+  for (const file of files) assert.equal(width(file), 12 * 2 + 320 * 5 + 8 * 4)
+})
+
+test('strip --at writes a PNG around that time, from a page or a video file', () => {
+  const dir = project()
+  const fromPage = ok('strip', dir, '--at', '0.5', '--frames', '3', '--thumb', '100')
+  assert.equal(fromPage, join(dir, 'out', 'strips', 'at-0.50.png'))
+  assert.equal(width(fromPage), 12 * 2 + 100 * 3 + 8 * 2)
+  const video = ok('render', dir, '--fps', '10')
+  const fromVideo = ok('strip', video, '--at', '1.2', '--frames', '3', '--thumb', '100')
+  assert.equal(fromVideo, join(dir, 'out', 'demo-strips', 'at-1.20.png'))
+  assert.equal(width(fromVideo), 12 * 2 + 100 * 3 + 8 * 2)
+})
