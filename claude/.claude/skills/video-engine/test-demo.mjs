@@ -361,13 +361,35 @@ test('score ends each break on its snare roll, whatever the break\'s length', ()
   }
 })
 
-test('the house style keeps out the sounds that sting or swoosh', () => {
+for (const style of ['house', 'funk'])
+  test(`the ${style} style keeps out the sounds that sting or swoosh`, () => {
+    const dir = fresh()
+    const roles = Object.keys(JSON.parse(readFileSync(join(dirname(DEMO), `${style}.json`), 'utf8')).roles)
+    ok('score', dir, '--style', style, '--sections', roles.map((role) => `${role}:2`).join(','))
+    const { tracks, sfx } = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+    const banned = tracks.map((track) => track.sound).filter((sound) => ['whoosh', 'reverse', 'tick', 'bell', 'pop'].includes(sound))
+    assert.deepEqual(banned, [])
+    assert.deepEqual(sfx, [])
+  })
+
+test('score --style funk builds from a quiet open to the drop, drops back in the break, and carries its own swing and loudness', () => {
   const dir = fresh()
-  ok('score', dir, '--sections', Object.keys(JSON.parse(readFileSync(join(dirname(DEMO), 'house.json'), 'utf8')).roles).map((role) => `${role}:2`).join(','))
-  const { tracks, sfx } = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
-  const banned = tracks.map((track) => track.sound).filter((sound) => ['whoosh', 'reverse', 'tick', 'bell', 'pop'].includes(sound))
-  assert.deepEqual(banned, [])
-  assert.deepEqual(sfx, [])
+  ok('score', dir, '--style', 'funk', '--sections', 'open:2,loop:4,drop:4,break:2')
+  const { bpm, target, sections } = audio(dir)
+  assert.equal(bpm, 100)
+  assert.equal(target, -22.3)
+  assert.equal(JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8')).swing, 0.06)
+  const level = Object.fromEntries(sections.map((section) => [section.name, section.level]))
+  assert.ok(level.loop > level.open + 1 && level.drop > level.loop + 1 && level.drop > level.break + 3, JSON.stringify(level))
+})
+
+test('score refuses a style it does not hold, and a role from the other style', () => {
+  const unknown = demo('score', fresh(), '--style', 'polka', '--sections', 'intro:2')
+  assert.equal(unknown.status, 2)
+  assert.match(unknown.stderr, /--style takes house or funk, not "polka"/)
+  const crossed = demo('score', fresh(), '--style', 'funk', '--sections', 'tail:2')
+  assert.equal(crossed.status, 2)
+  assert.match(crossed.stderr, /funk roles:/)
 })
 
 test('score leaves a score that is already there alone', () => {
