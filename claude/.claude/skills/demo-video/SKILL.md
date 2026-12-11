@@ -1,47 +1,99 @@
 ---
 name: demo-video
-description: Make a product demo video from one HTML page - numbered cuts animated with CSS, canvas or WebGL, stepped frame by frame in a headless browser and encoded to mp4, so every render is identical. Use when asked for a demo video, an animated walkthrough, a launch clip or a screen-recording-style promo of an app. Stills come from a capture script driving the real app; the page frames, zooms and captions them.
+description: Make a product demo video from one HTML page and one score - numbered cuts animated with CSS, canvas or WebGL, stepped frame by frame in a headless browser, with music and sound effects synthesised from score.json, encoded to mp4 so every render is identical. Use when asked for a demo video, an animated walkthrough, a launch clip or a screen-recording-style promo of an app, or for music and sound effects on a video that already exists. Stills come from a capture script driving the real app; the page frames, zooms and captions them.
 allowed-tools: Bash(node ~/.claude/skills/demo-video/demo.mjs:*)
 ---
 
 # demo-video
 
-A video is one directory holding one `page.html`. `demo.mjs` sets a single time value on the page for each frame, screenshots it, and pipes the frames to ffmpeg.
+A video is one directory holding a `score.json` and a `page.html`. `demo.mjs` synthesises the score to a wav, sets a single time value on the page for each frame, screenshots it, and pipes frames and sound to ffmpeg.
 
 ```bash
-node ~/.claude/skills/demo-video/demo.mjs <info|sheet|strip|motion|render|preview> <dir> [options]
+node ~/.claude/skills/demo-video/demo.mjs <audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
 node ~/.claude/skills/demo-video/demo.mjs help [command]
 ```
 
-Run it from a project root that has `@playwright/test`, as `measure-ui` does. `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options.
+Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options.
 
 | Command | Result |
 | --- | --- |
+| `audio` | `out/audio.wav` from `score.json`, then its measures: loudness, peak, each band's share of the energy, each section's time and level, silences, and each cut's beat and nearest hit. |
+| `fit` | The tempos whose beats an existing video's cuts land on, best first, and how far each cut is from its beat. |
 | `info` | The timeline as JSON: stage size, duration, each cut's start and end. |
 | `sheet` | `out/sheet.png`: three frames per cut (0.3 s in, the middle, the last). |
 | `strip` | `out/strips/cut-NN.png`: ten frames across one second around each cut's entrance, or `at-T.png` around each `--at` time. |
 | `motion` | A row per cut (seconds, share of frames with no change, longest hold, peak change), then every dead hold, stall and jump with its time. |
-| `render` | `out/demo.mp4`. |
-| `preview` | Prints a URL serving the page with a scrubber and a rate slider. Run it in the background. |
+| `render` | `out/demo.mp4`, with the score's sound when there is a `score.json`. |
+| `preview` | Prints a URL serving the page with a scrubber and a rate slider, playing `out/audio.wav` with the picture. Run it in the background. |
 
 | Option | Default | Use |
 | --- | --- | --- |
 | `--cuts A-B` | all | Only these cuts, e.g. `4` or `2-5`. |
 | `--fps N` | `30` | Frame rate. |
 | `--scale N` | `1` | Output pixels per stage pixel: `0.5` for a draft, `2` turns a 1920x1080 stage into 4K. |
+| `--audio FILE` | the score | `render` with this sound file instead, such as a track a person made. |
+| `--silent` | off | `render` without sound. |
+| `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
+| `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
 | `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
-| `--at T[,T...]` | cut entrances | `strip` around these times in seconds. |
+| `--at T[,T...]` | cut entrances | `strip` around these times in seconds; `fit` these times. |
 | `--window S` | `1` | Seconds each strip covers. |
 | `--frames N` | `10` | Frames in each strip, five to a row. |
 | `--dead S` | `2` | Seconds without change that make a hold dead in `motion`. |
-| `--json` | off | `motion` prints every hold, stall, jump and cut as JSON. |
+| `--json` | off | `audio`, `fit` and `motion` print JSON. |
 | `--out FILE` | `<dir>/out/...` | Output path; a directory for `strip`. |
 | `--page FILE` | `page.html` | Page inside the directory. |
 | `--port N` | `4400` | Preview port. |
 
-Exit 1 names what the page got wrong: a missing image, a script error, a cut without a duration. Exit 2 is a usage error.
+Exit 1 names what the page or the score got wrong: a missing image, a script error, a cut without a duration, an unknown sound, a cue for a cut that is not there. Exit 2 is a usage error.
 
-`strip` and `motion` also take a video file in place of the directory: a reference clip to measure for pacing, or an earlier render. A video has no cuts of its own, so each hard cut found starts a numbered shot.
+`strip`, `motion` and `fit` also take a video file in place of the directory: a reference clip to measure for pacing, or an earlier render. A video has no cuts of its own, so each hard cut found starts a numbered shot. `audio` takes a sound or video file to measure.
+
+## The score
+
+```json
+{
+  "bpm": 112,
+  "sections": [{ "name": "intro", "bars": 4 }, { "name": "build", "bars": 8 }],
+  "tracks": [
+    { "name": "kick", "sound": "kick", "patterns": { "four": { "steps": "x... x... x... x..." } }, "play": { "build": "four" } },
+    { "name": "chords", "sound": "pad", "gain": -4,
+      "patterns": { "am": { "bars": 2, "notes": [[0, ["A3", "C4", "E4"], 8]] }, "f": { "bars": 2, "notes": [[0, ["F3", "A3", "C4"], 8]] } },
+      "play": ["am", "f"] }
+  ],
+  "sfx": [
+    { "sound": "riser", "cut": 3, "length": 2 },
+    { "sound": "impact", "cut": 3, "gain": -3 },
+    { "sound": "key", "cut": 2, "offset": 0.4, "repeat": 18, "every": 0.06 }
+  ]
+}
+```
+
+- `sections` lay the music out in bars, end to end. `audio` prints each one's start and end in seconds.
+- A track plays one `sound`. A pattern is `bars` long (default 1) and holds `notes`, each `[beat, pitch, beats long, level]` with the beat counted from 0, or `steps`, a string spread evenly over the pattern: `x` a hit, `X` an accent, `o` a ghost note, `.` a rest, spaces ignored. A pitch is a name (`F#3`), a MIDI number, or a list for a chord; `pitch` on a pattern is the pitch of its steps.
+- `play` names the pattern for each section, or a list of patterns played in turn; a track left out of a section rests there. A string or list in place of the object plays in every section.
+- Track mix: `gain` in dB, `pan` from -1 to 1, `reverb` and `delay` from 0 to 1, `duck` (how far each kick pushes the track down, 0 to 1) and `tone` (brightness, 0 to 1).
+- An `sfx` cue takes its time from one of `cut` (that cut's entrance), `section`, `bar` (with `beat`), or `at` in seconds, plus `offset` seconds. A cue on a cut follows the cut when the page is retimed. `repeat` and `every` play it again at that spacing, each one varied a little: key presses under typed text.
+- Score-wide: `swing` from 0 to 0.5, `human` (0 makes every note exact; 1 is the default drift in time and level), `seed`, `lufs` (default -16), `offset` (seconds before bar 1).
+
+| Kind | Sounds |
+| --- | --- |
+| Pitched | `pad`, `keys`, `pluck`, `bell`, `bass`, `sub` |
+| Drums | `kick`, `snare`, `clap`, `hat`, `openhat`, `rim`, `shaker` |
+| Swells, which end on their time | `whoosh`, `riser`, `reverse` |
+| Hits, which start on it | `impact`, `drop`, `click`, `tick`, `pop`, `key` |
+
+Any sound works as a track or as a cue. Every sound is synthesised, so two renders of one score are the same bytes.
+
+Write the music as a person would arrange it:
+
+- Three or four parts at once, and fewer under a voice-over or dense text. A part that rests makes its return an event.
+- Give sections different parts, not one loop at rising volume: the `level` column in `audio` should move between sections.
+- Keep `kick` and `bass` or `sub` off the same step, or `duck` the bass. Keep pads above C3.
+- Vary note levels and leave rests in step strings. A string of sixteen `x` is the machine sound.
+- Use sound effects sparingly and mark only what moves: a swell into a cut, a hit on it, a click or key under the pointer or the text. Check each one against a `strip` of the frame it marks.
+
+Nothing here can hear. `audio` shows that the mix is balanced and that hits land on cuts; whether it is good is the human's call, from `preview`. A track a person made goes in with `render --audio FILE`; `audio FILE` measures it.
 
 ## The page
 
@@ -60,8 +112,8 @@ A video's directory lives outside any product repo.
 - Motion is CSS `animation` only, with delays and durations in seconds from the cut's start. The player pauses every animation and sets its time, and forces `animation-fill-mode: both`, so an element shows its first keyframe until its delay ends and its last one afterward.
 - Several moves on one element go in one `@keyframes` with percent stops, each stop carrying its own `animation-timing-function`: a second animation's first keyframe would apply from the cut's start.
 - Canvas and WebGL draw from `demo.onSeek((time, cuts) => …)`, called on every frame: `time` is the video's seconds, and `cuts[n - 1]` gives cut n's `on` and `local`, its seconds since the cut began as authored. The callback draws that instant from its arguments alone. A WebGL context needs `preserveDrawingBuffer: true`; a canvas placed in `.stage` outside every cut stays on screen for the whole video.
-- Nothing may depend on the clock: no `transition`, no `setTimeout`, no `requestAnimationFrame`, no `<video>`, no `display: none` on an animated element.
-- `data-rate` on `.stage` scales the whole video's speed, and on a cut that cut's: `0.8` plays 25% longer. Change pacing there, never by editing every keyframe.
+- Nothing may depend on the clock: no `transition`, no `setTimeout`, no `requestAnimationFrame`, no `<video>`, no `<audio>`, no `display: none` on an animated element.
+- `data-rate` on `.stage` scales the whole video's speed, and on a cut that cut's: `0.8` plays 25% longer. A stage rate moves every cut off the score's beats, so with a score change the pace with `bpm` and the cut durations.
 
 ## Stills
 
@@ -73,12 +125,23 @@ Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that 
 
 ## Loop
 
-1. Write or edit one cut.
-2. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end.
-3. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
-4. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` cannot tell that a hold is too short to read or a move too fast: those stay the human's notes.
-5. Pacing is the human's call: start `preview`, give them the URL, and copy the `data-rate` they settle on into the page.
-6. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
+A new video starts with its sound:
+
+1. Write `score.json`: the tempo, the sections, the parts. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
+2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
+3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end.
+4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
+5. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` cannot tell that a hold is too short to read or a move too fast: those stay the human's notes.
+6. Add the `sfx` cues for what the cuts now show, by `cut` and `offset`. Run `audio` again: `off the beat` should be 0 ms for every cut, and `nearest hit` shows which entrances a sound marks.
+7. Pacing and sound are the human's call: start `preview` and give them the URL.
+8. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
+
+A video that already exists gets sound written to it:
+
+1. `fit <dir|video>`. Take a tempo near the top of the list that suits the video's pace; prefer one with more cuts on a bar line. A video whose cuts dissolve or slide has few hard cuts: read its moments off `motion` and a `strip`, and give them to `fit --at`.
+2. For a page, move each cut by its `move` where that is a few frames, and leave a cut that will not fit: a cue with `cut` lands on it wherever it falls. A video file's cuts cannot move.
+3. Write `score.json` at that tempo, the sections sized so their bar lines fall on the entrances that fit, with a cue on each entrance and on each jump worth marking.
+4. `audio <dir>` for a page, then `render`. For a video file, `audio <dir> --video FILE` writes `out/<name>-sound.mp4`.
 
 ## Tests
 
