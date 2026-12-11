@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -332,6 +332,61 @@ test('audio --video takes its cuts from the video and writes a copy with the sou
   ])
   near(cuts[1].hit, 0, 0.005)
   assert.deepEqual(streams(video), ['audio', 'video'])
+})
+
+const fresh = () => join(mkdtempSync(join(tmpdir(), 'video-engine-')), 'new')
+
+test('score writes the house style with one section per role, and audio plays it loudest in the drop', () => {
+  const dir = fresh()
+  assert.equal(ok('score', dir, '--sections', 'intro:2,break:4,drop:4,break:3'), join(dir, 'score.json'))
+  const { sections } = audio(dir)
+  assert.deepEqual(sections.map(({ name, bars }) => ({ name, bars })), [
+    { name: 'intro', bars: 2 },
+    { name: 'break', bars: 4 },
+    { name: 'drop', bars: 4 },
+    { name: 'break-2', bars: 3 },
+  ])
+  near(sections[0].end, 3.75, 1e-9)
+  const level = Object.fromEntries(sections.map((section) => [section.name, section.level]))
+  assert.ok(level.drop > level.break + 3 && level.drop > level.intro + 3, JSON.stringify(level))
+})
+
+test('score ends each break on its snare roll, whatever the break\'s length', () => {
+  const dir = fresh()
+  ok('score', dir, '--sections', 'break:4,drop:4,break:3')
+  const { file, sections } = audio(dir)
+  for (const { start, end } of sections.filter((section) => section.name.startsWith('break'))) {
+    const [opening, roll] = peaks(file, [[start + 0.5, start + 1.5], [end - 0.6, end]])
+    assert.ok(roll > opening * 1.5, `roll ${roll}, opening ${opening}`)
+  }
+})
+
+test('the house style keeps out the sounds that sting or swoosh', () => {
+  const dir = fresh()
+  ok('score', dir, '--sections', Object.keys(JSON.parse(readFileSync(join(dirname(DEMO), 'house.json'), 'utf8')).roles).map((role) => `${role}:2`).join(','))
+  const { tracks, sfx } = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+  const banned = tracks.map((track) => track.sound).filter((sound) => ['whoosh', 'reverse', 'tick', 'bell', 'pop'].includes(sound))
+  assert.deepEqual(banned, [])
+  assert.deepEqual(sfx, [])
+})
+
+test('score leaves a score that is already there alone', () => {
+  const dir = scored()
+  const before = readFileSync(join(dir, 'score.json'), 'utf8')
+  const run = demo('score', dir, '--sections', 'intro:2')
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /already there/)
+  assert.equal(readFileSync(join(dir, 'score.json'), 'utf8'), before)
+})
+
+test('score names the roles when a section asks for one the style does not have', () => {
+  const dir = fresh()
+  for (const sections of ['chorus:2', 'drop', 'drop:0']) {
+    const run = demo('score', dir, '--sections', sections)
+    assert.equal(run.status, 2, sections)
+    assert.match(run.stderr, /^ {2}break /m)
+  }
+  assert.equal(existsSync(dir), false)
 })
 
 test('fit ranks first the tempo whose bar lines the cuts land on', () => {
