@@ -34,7 +34,7 @@ const OPTION = {
 }
 
 const STYLES = Object.fromEntries(
-  ['house', 'funk'].map((name) => [name, JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `${name}.json`), 'utf8'))]),
+  ['house', 'funk', 'deep'].map((name) => [name, JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `${name}.json`), 'utf8'))]),
 )
 const rolesOf = (style) =>
   Object.entries(style.roles)

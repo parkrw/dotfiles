@@ -36,7 +36,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--silent` | off | `render` without sound. |
 | `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
 | `--sections LIST` | none | `score` lays out these sections, e.g. `intro:2,break:6,drop:4,peak:8,tail:4`. |
-| `--style NAME` | `house` | `score` writes this style: `house` or `funk`. |
+| `--style NAME` | `house` | `score` writes this style: `house`, `funk` or `deep`. |
 | `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
 | `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
 | `--at T[,T...]` | cut entrances | `strip` around these times in seconds; `fit` these times. |
@@ -158,6 +158,38 @@ And the picture:
 - A component on show holds for at least three beats.
 - Show the site before apps built with it: the home page scrolling, a component page, a docs page. A scrolling page rests at each stop.
 
+### The deep style
+
+`score <dir> --style deep --sections drone:3,rise:4,groove:4,carry:4,lift:4,peak:4,turn:4,outro:4,end:2` writes a third music the human approved, for a product reel: 120 bpm in A Dorian, bass-heavy progressive house that opens on one held chord and keeps its kick back until well into the video. Every pattern is one four-bar chord loop, so give each section four bars, the opening three and the close two.
+
+| Role | Plays |
+| --- | --- |
+| `drone` | One held low chord and a bass drone, each bar louder than the last, with far-off plucked chords. No drums. |
+| `rise` | The chord loop starts: the pad swells, the plucked chords step closer, a light hat in the last bar. |
+| `groove` | Pad, plucked chords, hats and the drone. Kick, sine, rolling bass and open hat enter together in its last bar. |
+| `carry` | Kick, sine, rolling bass, pumping pad, plucked chords, hats and a shaker. |
+| `lift` | `carry` with a soft clap. |
+| `peak` | `lift` with a brighter pad and a slow motif in the middle of the keyboard. |
+| `turn` | `peak` that thins over its last two bars into the outro: funk bass and muffled stabs in, motif, clap and bright pad out. |
+| `outro` | Kick, open hat, shaker, sine, an octave-jumping funk bass, muffled chord stabs and the plucked chords. |
+| `end` | No drums: one held chord and a long bass note. |
+
+How it is arranged, which the human asked for a note at a time:
+
+- The chord loop runs unbroken from `rise` to `end`. Size the sections in whole loops and let the cuts fall inside them: a loop that restarts at a cut, most of all mid-bar, is the jolt the human hears as a jarring transition. Cue effects by `cut`, so they follow the picture.
+- One part enters or leaves at a time, a bar or two before the cut it belongs to, never on it. Nothing in the music changes at a cut the picture dissolves through.
+- The kick, the sine and the rolling bass arrive together, on a change in the picture: a wipe from light to dark, a new scene. Put `groove` so its last bar starts there.
+- Nothing melodic above G4, and no `bell`: high parts were turned down as bad sounding. No `keys` outside `turn` and `outro`: alone, they read as a robotic piano.
+- No chord holds a note a semitone from another: a major seventh voiced under its root was the "something off".
+
+Its sound effects, where they differ from the house list:
+
+- Typed text has a hand-set time for each key, the same numbers in the page and in the score: bursts inside a word, a longer gap before a dot or an `@`, fourteen keys a second at most. Each key is its own `key` cue with its own `gain` and `pan`; a word's first key is 2 dB up and punctuation 3 dB down. About a third carry a `pop` between A1 and G2 at -7 under the key as its body, and some a `click` at -14 a tenth of a second later as its release. Enter is a harder `key` over a `pop` at A1. The typing peaks above everything else in the video.
+- A `whoosh` under a wipe or a card sits at -17 or lower, and a `reverse` at -12 or lower: louder was turned down twice.
+- A run of marks, such as one per dealt card, is a short `whoosh` at -20 with a `tick` at -9. A rising run of pitched `pop` was turned down as cheesy.
+- An `impact` under a slammed word sits at -14. No `impact` and no drum fill on the cut into a montage: a `riser` two seconds long at -13 ends on the bar the full groove lands.
+- The sonar ping the human liked is a `sub` at E4, 0.16 s long with `reverb` 0.8, then four more 0.75 s apart, each 6 dB quieter and a little wetter.
+
 ## The page
 
 A video's directory lives outside any product repo.
@@ -198,7 +230,7 @@ Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that 
 
 A new video starts with its sound:
 
-1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from, or with `--style funk` the funk style's. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
+1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from, or with `--style funk` or `--style deep` that style's. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
 2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
 3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Count the words of each featured text and give it the hold that Text asks for.
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
