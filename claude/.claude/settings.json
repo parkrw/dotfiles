@@ -60,7 +60,7 @@
       "~/Developments/worktrees"
     ]
   },
-  "model": "opus",
+  "model": "fable",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "handoff": "off",
