@@ -246,6 +246,14 @@ A video that already exists gets sound written to it:
 3. Write `score.json` at that tempo, the sections sized so their bar lines fall on the entrances that fit, with a cue on each entrance and on each jump worth marking.
 4. `audio <dir>` for a page, then `render`. For a video file, `audio <dir> --video FILE` writes `out/<name>-sound.mp4`.
 
+## Versions
+
+A new version never overwrites a file of an earlier one, the current one included: not its page, its score, its stills, or anything in its `out/`.
+
+- Before the first edit, copy the video's directory to a sibling, `cp -R demo demo-v2`, and work only in the copy. Every command writes under the directory it is given, so `audio`, `sheet`, `strip` and `render` then land in the copy's own `out/`.
+- `audio` rewrites `out/audio.wav`, `sheet` `out/sheet.png` and `render` `out/demo.mp4` without asking. To measure or look at an earlier version, give `--out` a path outside its directory.
+- An earlier version's directory stays byte for byte as it was until the human says to delete it: its mp4 is the one they approved.
+
 ## Tests
 
 From a project root with Playwright: `node --test ~/.claude/skills/video-engine/test-demo.mjs`.
