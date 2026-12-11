@@ -9,33 +9,43 @@ allowed-tools: Bash(node ~/.claude/skills/demo-video/demo.mjs:*)
 A video is one directory holding one `page.html`. `demo.mjs` sets a single time value on the page for each frame, screenshots it, and pipes the frames to ffmpeg.
 
 ```bash
-node ~/.claude/skills/demo-video/demo.mjs <info|sheet|render|preview> <dir> [options]
+node ~/.claude/skills/demo-video/demo.mjs <info|sheet|strip|motion|render|preview> <dir> [options]
+node ~/.claude/skills/demo-video/demo.mjs help [command]
 ```
 
-Run it from a project root that has `@playwright/test`, as `measure-ui` does. `render` needs `ffmpeg` on PATH.
+Run it from a project root that has `@playwright/test`, as `measure-ui` does. `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options.
 
 | Command | Result |
 | --- | --- |
 | `info` | The timeline as JSON: stage size, duration, each cut's start and end. |
 | `sheet` | `out/sheet.png`: three frames per cut (0.3 s in, the middle, the last). |
+| `strip` | `out/strips/cut-NN.png`: ten frames across one second around each cut's entrance, or `at-T.png` around each `--at` time. |
+| `motion` | A row per cut (seconds, share of frames with no change, longest hold, peak change), then every dead hold, stall and jump with its time. |
 | `render` | `out/demo.mp4`. |
 | `preview` | Prints a URL serving the page with a scrubber and a rate slider. Run it in the background. |
 
 | Option | Default | Use |
 | --- | --- | --- |
-| `--cuts A-B` | all | `sheet` and `render` only these cuts, e.g. `4` or `2-5`. |
+| `--cuts A-B` | all | Only these cuts, e.g. `4` or `2-5`. |
 | `--fps N` | `30` | Frame rate. |
 | `--scale N` | `1` | Output pixels per stage pixel: `0.5` for a draft, `2` turns a 1920x1080 stage into 4K. |
-| `--thumb PX` | `640` | Sheet frame width. |
-| `--out FILE` | `<dir>/out/...` | Output path. |
+| `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
+| `--at T[,T...]` | cut entrances | `strip` around these times in seconds. |
+| `--window S` | `1` | Seconds each strip covers. |
+| `--frames N` | `10` | Frames in each strip, five to a row. |
+| `--dead S` | `2` | Seconds without change that make a hold dead in `motion`. |
+| `--json` | off | `motion` prints every hold, stall, jump and cut as JSON. |
+| `--out FILE` | `<dir>/out/...` | Output path; a directory for `strip`. |
 | `--page FILE` | `page.html` | Page inside the directory. |
 | `--port N` | `4400` | Preview port. |
 
 Exit 1 names what the page got wrong: a missing image, a script error, a cut without a duration. Exit 2 is a usage error.
 
+`strip` and `motion` also take a video file in place of the directory: a reference clip to measure for pacing, or an earlier render. A video has no cuts of its own, so each hard cut found starts a numbered shot.
+
 ## The page
 
-`example/` holds two references, a captioned walkthrough in CSS alone (`page.html`) and a motion piece with canvas and a WebGL shader (`flash.html`, run with `--page flash.html`): copy `example/` to a new directory outside any product repo and edit it.
+A video's directory lives outside any product repo.
 
 ```html
 <script src="/_player.js"></script>
@@ -55,18 +65,20 @@ Exit 1 names what the page got wrong: a missing image, a script error, a cut wit
 
 ## Stills
 
-Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. `example/capture.mjs` boots core's fake stack on its own port, signs in as the seeded customer, and writes `captured/*.png`; run it from a core checkout root. A new video gets its own `capture.mjs` that imports `launch` from `~/.claude/skills/demo-video/browser.mjs`.
+Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. Each video gets its own `capture.mjs` that imports `launch` from `~/.claude/skills/demo-video/browser.mjs`, drives the app, and writes `captured/*.png`.
 
-`captured/` and `out/` are gitignored: stills of a product stay out of this repo.
+Keep `captured/` and `out/` out of version control: stills of a product stay out of any repo.
 
-Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that holds the `<img>` and the overlay together, as `.shot` does in the example.
+Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that holds the `<img>` and the overlay together.
 
 ## Loop
 
 1. Write or edit one cut.
-2. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Fast motion needs more frames: `render --cuts N --scale 0.25 --out <scratch>/n.mp4`, then `ffmpeg -i <scratch>/n.mp4 -vf "fps=2,tile=7x2" -frames:v 1 <scratch>/n.png`.
-3. Pacing is the human's call: start `preview`, give them the URL, and copy the `data-rate` they settle on into the page.
-4. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
+2. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end.
+3. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
+4. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` cannot tell that a hold is too short to read or a move too fast: those stay the human's notes.
+5. Pacing is the human's call: start `preview`, give them the URL, and copy the `data-rate` they settle on into the page.
+6. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
 
 ## Tests
 
