@@ -361,7 +361,7 @@ test('score ends each break on its snare roll, whatever the break\'s length', ()
   }
 })
 
-for (const style of ['house', 'funk'])
+for (const style of ['house', 'funk', 'deep'])
   test(`the ${style} style keeps out the sounds that sting or swoosh`, () => {
     const dir = fresh()
     const roles = Object.keys(JSON.parse(readFileSync(join(dirname(DEMO), `${style}.json`), 'utf8')).roles)
@@ -383,10 +383,24 @@ test('score --style funk builds from a quiet open to the drop, drops back in the
   assert.ok(level.loop > level.open + 1 && level.drop > level.loop + 1 && level.drop > level.break + 3, JSON.stringify(level))
 })
 
+test('score --style deep swells from its drone, holds the kick until the groove\'s last bar, and carries its own tempo and swing', () => {
+  const dir = fresh()
+  ok('score', dir, '--style', 'deep', '--sections', 'drone:3,rise:4,groove:4,carry:4')
+  const { bpm, sections } = audio(dir)
+  assert.equal(bpm, 120)
+  const score = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+  assert.equal(score.swing, 0.08)
+  const kick = score.tracks.find((track) => track.sound === 'kick')
+  assert.deepEqual(Object.keys(kick.play), ['groove', 'carry'])
+  assert.match(kick.patterns[kick.play.groove].steps, /^[. ]{51}X/)
+  const level = Object.fromEntries(sections.map((section) => [section.name, section.level]))
+  assert.ok(level.rise > level.drone + 2 && level.carry > level.rise + 1, JSON.stringify(level))
+})
+
 test('score refuses a style it does not hold, and a role from the other style', () => {
   const unknown = demo('score', fresh(), '--style', 'polka', '--sections', 'intro:2')
   assert.equal(unknown.status, 2)
-  assert.match(unknown.stderr, /--style takes house or funk, not "polka"/)
+  assert.match(unknown.stderr, /--style takes house or funk or deep, not "polka"/)
   const crossed = demo('score', fresh(), '--style', 'funk', '--sections', 'tail:2')
   assert.equal(crossed.status, 2)
   assert.match(crossed.stderr, /funk roles:/)
