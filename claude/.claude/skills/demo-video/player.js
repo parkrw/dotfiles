@@ -84,6 +84,32 @@
     let playing = false
     let from = 0
 
+    // The sound is the clock while it plays, so the picture cannot drift from it.
+    const speaker = new AudioContext()
+    let track, voice, origin
+    fetch('out/audio.wav')
+      .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
+      .then((bytes) => speaker.decodeAudioData(bytes))
+      .then((buffer) => (track = buffer))
+      .catch(() => {})
+    const hush = () => {
+      voice?.stop()
+      voice = null
+    }
+    const sound = () => {
+      hush()
+      if (!playing || !track || now >= track.duration) return
+      const playingNow = speaker.createBufferSource()
+      playingNow.buffer = track
+      playingNow.connect(speaker.destination)
+      playingNow.onended = () => {
+        if (voice === playingNow) voice = null
+      }
+      origin = speaker.currentTime - now
+      playingNow.start(0, now)
+      voice = playingNow
+    }
+
     const draw = () => {
       scrub.max = String(duration)
       scrub.value = String(now)
@@ -92,7 +118,7 @@
     }
     const tick = (stamp) => {
       if (!playing) return
-      seek(now + (stamp - from) / 1000)
+      seek(voice ? speaker.currentTime - origin : now + (stamp - from) / 1000)
       from = stamp
       if (now >= duration) toggle()
       draw()
@@ -101,20 +127,24 @@
     const toggle = () => {
       playing = !playing
       play.textContent = playing ? 'pause' : 'play'
-      if (!playing) return
+      if (!playing) return hush()
       if (now >= duration) seek(0)
+      speaker.resume()
+      sound()
       from = performance.now()
       requestAnimationFrame(tick)
     }
     const jump = (step) => {
       const n = cutAt(now).n + step
       seek(lines[Math.min(Math.max(n, 1), lines.length) - 1].start)
+      sound()
       draw()
     }
 
     play.addEventListener('click', toggle)
     scrub.addEventListener('input', () => {
       seek(Number(scrub.value))
+      sound()
       draw()
     })
     rate.value = stage.dataset.rate ?? '1'
@@ -125,6 +155,7 @@
       layout()
       const moved = lines[line.n - 1]
       seek(moved.start + authored / moved.rate)
+      sound()
       draw()
     })
     addEventListener('keydown', (event) => {

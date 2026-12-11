@@ -3,22 +3,26 @@ import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { dirname, extname, join, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { ScoreError, decode, describe, describeFit, master, measure, plan, synthesise, tempos, writeWav } from './audio.mjs'
 import { launch } from './browser.mjs'
 
-const USAGE = `usage: demo.mjs <command> <dir|video> [options]
+const USAGE = `usage: demo.mjs <command> <dir|file> [options]
        demo.mjs help [command]
 
+  audio     write the wav from score.json and measure it against the cuts
+  fit       list the tempos whose beats the cuts land on, for music written to a finished video
   info      print the timeline as JSON: size, duration, each cut's start and end
   sheet     write one PNG, three frames per cut (0.3 s in, middle, last)
   strip     write a PNG of closely spaced frames for each cut's entrance, or around --at
   motion    measure the change from frame to frame and list dead holds, stalls and jumps
-  render    write the mp4
+  render    write the mp4, with the score's sound
   preview   serve the page with a scrubber and a rate slider until interrupted
 
-<dir> holds the page. strip and motion also take a video file, such as a reference clip.
+<dir> holds the page and the score. strip, motion and fit also take a video file, such as a
+reference clip, and audio a sound or video file to measure.
 "demo.mjs help <command>" and "demo.mjs <command> --help" list that command's options.`
 
 const OPTION = {
@@ -29,6 +33,28 @@ const OPTION = {
 }
 
 const HELP = {
+  audio: `usage: demo.mjs audio <dir|file> [options]
+  Renders <dir>/score.json to a wav and prints what it measures: loudness, peak, each band's share
+  of the energy, each section's time and level, every stretch of silence, and for each cut the
+  beat it enters on and the nearest hit. A hit is a rise of 6 dB or more over the 40 ms before
+  it, timed to 5 ms. The directory needs no page yet: the section times are what the cuts get
+  written to.
+  Given a sound or video file in place of the directory, measures that file.
+
+  --video FILE    take the cuts from this video's hard cuts, and write a copy of it with the sound
+  --json          print the measures as JSON
+  ${OPTION.page}
+  ${OPTION.out} (default <dir>/out/audio.wav)`,
+  fit: `usage: demo.mjs fit <dir|video> [options]
+  For a video whose cuts already exist: lists the tempos whose beats the cut entrances fall
+  closest to, best first, then each cut's beat at the best tempo and how far to move it to land.
+  A video file's hard cuts stand in for cuts, and its jumps are listed as moments to mark.
+
+  --bpm A-B       tempos to try, or one tempo to see its table (default 80-140)
+  --at T[,T...]   fit these times in place of the entrances: a video whose cuts dissolve or slide
+                  has few hard cuts to find
+  --json          print the fits as JSON
+  ${OPTION.page}`,
   info: `usage: demo.mjs info <dir> [options]
   Prints the timeline as JSON: stage size, duration, and each cut's start, end, hold and rate.
 
@@ -71,15 +97,19 @@ const HELP = {
   ${OPTION.cuts}
   --fps N         frame rate (default 30; a video file's own rate)`,
   render: `usage: demo.mjs render <dir> [options]
-  Writes the mp4. An interrupted render leaves the previous file whole.
+  Writes the mp4. With a score.json beside the page it renders the score first and gives the
+  video that sound. An interrupted render leaves the previous file whole.
 
   ${OPTION.page}
   ${OPTION.cuts}
   ${OPTION.fps}
+  --audio FILE    use this sound file in place of the score, such as a track bounced from a DAW
+  --silent        leave the sound out
   --scale N       output pixels per stage pixel (default 1; 0.5 drafts, 2 turns 1920x1080 into 4K)
   ${OPTION.out} (default <dir>/out/demo.mp4)`,
   preview: `usage: demo.mjs preview <dir> [options]
   Serves the page with a scrubber and a rate slider until interrupted, and prints its URL.
+  Plays <dir>/out/audio.wav with the picture when the audio command has written one.
 
   ${OPTION.page}
   --port N        port (default 4400)`,
@@ -100,11 +130,16 @@ const { values: opts, positionals } = parseArgs({
     frames: { type: 'string', default: '10' },
     dead: { type: 'string', default: '2' },
     json: { type: 'boolean', default: false },
+    audio: { type: 'string' },
+    silent: { type: 'boolean', default: false },
+    video: { type: 'string' },
+    bpm: { type: 'string', default: '80-140' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
 
-const COMMANDS = { info, sheet, strip, motion, render, preview }
+const COMMANDS = { audio, fit, info, sheet, strip, motion, render, preview }
+const READS_A_FILE = ['audio', 'fit', 'strip', 'motion']
 const [command, targetArg] = positionals[0] === 'help' ? positionals.slice(1) : positionals
 if (opts.help || positionals[0] === 'help') {
   if (command && !HELP[command]) usage()
@@ -115,10 +150,11 @@ if (!COMMANDS[command] || !targetArg) usage()
 
 const target = resolve(targetArg)
 const video = existsSync(target) && statSync(target).isFile()
-if (video && command !== 'strip' && command !== 'motion')
-  fail(`${command} takes a directory holding ${opts.page}; only strip and motion read a video file`)
+if (video && !READS_A_FILE.includes(command))
+  fail(`${command} takes a directory holding ${opts.page}; only ${READS_A_FILE.join(', ')} read a file`)
 const dir = video ? dirname(target) : target
-if (!video && !existsSync(join(dir, opts.page))) fail(`no ${opts.page} in ${dir}`)
+const paged = existsSync(join(dir, opts.page))
+if (!video && !paged && command !== 'audio') fail(`no ${opts.page} in ${dir}`)
 const FPS = Number(opts.fps ?? 30)
 const PLAYER = join(dirname(fileURLToPath(import.meta.url)), 'player.js')
 const TYPES = {
@@ -131,6 +167,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
 }
 
 function usage() {
@@ -141,6 +178,11 @@ function usage() {
 function fail(message) {
   console.error(message)
   process.exit(2)
+}
+
+function wrong(message) {
+  console.error(message)
+  process.exit(1)
 }
 
 function needFfmpeg() {
@@ -270,12 +312,12 @@ async function sheet() {
   console.log(file)
 }
 
-function probe() {
+function probe(file = target) {
   try {
     const { streams, format } = JSON.parse(
       execFileSync(
         'ffprobe',
-        ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,avg_frame_rate:format=duration', '-of', 'json', target],
+        ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,avg_frame_rate:format=duration', '-of', 'json', file],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
       ),
     )
@@ -286,7 +328,7 @@ function probe() {
       duration: Number(format.duration),
     }
   } catch {
-    fail(`${target} is not a video ffprobe can read`)
+    fail(`${file} is not a video ffprobe can read`)
   }
 }
 
@@ -333,13 +375,13 @@ async function deltas(stream, bytes) {
   return out
 }
 
-async function measureVideo() {
-  const { size, fps: own } = probe()
+async function measureVideo(file = target) {
+  const { size, fps: own } = probe(file)
   const fps = opts.fps ? FPS : own
   const { bytes, filter } = grayFilter(size)
   const ffmpeg = spawn(
     'ffmpeg',
-    ['-loglevel', 'error', '-i', target, '-vf', `${opts.fps ? `fps=${fps},` : ''}${filter}`, '-f', 'rawvideo', '-'],
+    ['-loglevel', 'error', '-i', file, '-vf', `${opts.fps ? `fps=${fps},` : ''}${filter}`, '-f', 'rawvideo', '-'],
     { stdio: ['ignore', 'pipe', 'inherit'] },
   )
   return { fps, first: 0, frames: await deltas(ffmpeg.stdout, bytes) }
@@ -532,14 +574,129 @@ async function strip() {
   await close()
 }
 
+function readScore() {
+  const file = join(dir, 'score.json')
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    wrong(`score.json: ${error.message}`)
+  }
+}
+
+async function soundtrack(browser, score, shape) {
+  let planned
+  try {
+    planned = plan(score, shape)
+  } catch (error) {
+    if (!(error instanceof ScoreError)) throw error
+    wrong(error.message)
+  }
+  const channels = await synthesise(browser, planned)
+  master(channels, planned.lufs)
+  return { planned, channels }
+}
+
+function soundFile() {
+  const file = join(dir, 'out', 'audio.wav')
+  mkdirSync(dirname(file), { recursive: true })
+  return file
+}
+
+function dub(clip, sound, seconds) {
+  const file = join(dirname(sound), `${basename(clip, extname(clip))}-sound.mp4`)
+  const part = `${file}.${process.pid}.part.mp4`
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error', '-i', clip, '-i', sound,
+    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'apad', '-c:a', 'aac', '-b:a', '256k',
+    '-t', String(seconds), '-movflags', '+faststart', '-bitexact', part,
+  ])
+  renameSync(part, file)
+  return file
+}
+
+async function audio() {
+  needFfmpeg()
+  const print = (result) => console.log(opts.json ? JSON.stringify(result, null, 2) : describe(result))
+  if (video) {
+    let channels
+    try {
+      channels = decode(target)
+    } catch {
+      fail(`${target} has no sound ffmpeg can read`)
+    }
+    print(measure(channels))
+    return
+  }
+  const score = readScore()
+  if (!score) fail(`no score.json in ${dir}`)
+  const clip = opts.video && resolve(opts.video)
+  let browser, close, shape
+  if (clip) {
+    const { cuts, duration } = analyse(await measureVideo(clip))
+    shape = { cuts, duration }
+  } else if (paged) {
+    const opened = await open()
+    ;({ browser, close } = opened)
+    shape = { cuts: opened.timeline.cuts, duration: opened.timeline.duration }
+  }
+  if (!browser) {
+    browser = await launch()
+    close = () => browser.close()
+  }
+  const { planned, channels } = await soundtrack(browser, score, shape)
+  await close()
+  const file = outFile('audio.wav')
+  writeWav(file, channels)
+  const result = { file, ...measure(channels, { cuts: shape?.cuts, planned }) }
+  if (clip) result.video = dub(clip, file, shape.duration)
+  if (!opts.json) console.log([file, result.video].filter(Boolean).join('\n'))
+  print(result)
+}
+
+async function fit() {
+  const [from, to = from] = opts.bpm.split('-').map(Number)
+  if (!(from > 0) || !(to >= from)) fail(`--bpm ${opts.bpm}: a tempo or a range, e.g. 112 or 90-130`)
+  let starts = opts.at?.split(',').map(Number)
+  if (starts?.some((t) => !Number.isFinite(t))) fail(`--at ${opts.at}: times are seconds, e.g. 12.4 or 3,12.4`)
+  let jumps = []
+  if (!starts && video) {
+    needFfmpeg()
+    const shots = analyse(await measureVideo())
+    starts = shots.cuts.map((shot) => shot.start)
+    jumps = shots.jumps
+  } else if (!starts) {
+    const { timeline, close } = await open()
+    await close()
+    starts = timeline.cuts.map((cut) => cut.start)
+  }
+  const fits = tempos(starts, from, to)
+  if (opts.json) {
+    console.log(JSON.stringify({ starts, fits: fits.slice(0, 5), jumps }, null, 2))
+    return
+  }
+  console.log(describeFit(fits, starts, opts.at ? 'time' : video ? 'shot' : 'cut'))
+  if (jumps.length)
+    console.log(['', 'jumps inside a shot, each a moment a sound effect can mark', ...jumps.map((jump) => `  ${jump.at.toFixed(2)}  shot ${jump.cut}`)].join('\n'))
+}
+
 async function render() {
   needFfmpeg()
-  const { timeline, stage, close } = await open()
+  let sound = opts.audio && !opts.silent ? resolve(opts.audio) : null
+  if (sound && !existsSync(sound)) fail(`--audio ${opts.audio}: no such file`)
+  const score = sound || opts.silent ? null : readScore()
+  const { browser, timeline, stage, close } = await open()
   const fps = FPS
+  if (score) {
+    const { channels } = await soundtrack(browser, score, { cuts: timeline.cuts, duration: timeline.duration })
+    sound = soundFile()
+    writeWav(sound, channels)
+  }
   const { page } = await stage(timeline.size, Number(opts.scale))
   const cuts = selected(timeline)
   const first = Math.round(cuts[0].start * fps)
   const last = Math.round(cuts.at(-1).end * fps)
+  const seconds = (last - first) / fps
   const file = outFile('demo.mp4')
   const part = `${file}.${process.pid}.part.mp4`
   const ffmpeg = spawn(
@@ -547,8 +704,11 @@ async function render() {
     [
       '-y', '-loglevel', 'error',
       '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', '-',
+      ...(sound ? ['-ss', String(first / fps), '-i', sound] : []),
       '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p',
+      // apad carries a score shorter than the picture to the end; the fade stops a longer one without a click.
+      ...(sound ? ['-af', `apad,afade=t=out:st=${seconds - 0.05}:d=0.05`, '-c:a', 'aac', '-b:a', '256k', '-t', String(seconds)] : []),
       '-movflags', '+faststart', '-bitexact',
       part,
     ],

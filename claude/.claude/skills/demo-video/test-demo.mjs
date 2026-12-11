@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { SOUNDS } from './audio.mjs'
 
 const DEMO = join(dirname(fileURLToPath(import.meta.url)), 'demo.mjs')
 const WIDTH = 320
@@ -232,4 +233,130 @@ test('strip --at writes a PNG around that time, from a page or a video file', ()
   const fromVideo = ok('strip', video, '--at', '1.2', '--frames', '3', '--thumb', '100')
   assert.equal(fromVideo, join(dir, 'out', 'demo-strips', 'at-1.20.png'))
   assert.equal(width(fromVideo), 12 * 2 + 100 * 3 + 8 * 2)
+})
+
+const SCORE = {
+  bpm: 120,
+  sections: [{ name: 'a', bars: 1 }],
+  tracks: [{ sound: 'kick', patterns: { four: { steps: 'x...x...x...x...' } } }],
+  sfx: [{ sound: 'impact', cut: 2 }],
+}
+
+function scored(score = SCORE, page = PAGE) {
+  const dir = project(page)
+  writeFileSync(join(dir, 'score.json'), JSON.stringify(score))
+  return dir
+}
+
+const audio = (...args) => JSON.parse(ok('audio', ...args, '--json'))
+const near = (actual, expected, within) => assert.ok(Math.abs(actual - expected) <= within, `${actual} is not within ${within} of ${expected}`)
+
+const streams = (file) =>
+  execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .sort()
+
+function peaks(file, windows) {
+  const wav = readFileSync(file)
+  return windows.map(([from, to]) => {
+    let top = 0
+    for (let i = Math.round(from * 48000) * 2; i < Math.round(to * 48000) * 2; i++)
+      top = Math.max(top, Math.abs(wav.readIntLE(44 + i * 3, 3)) / 8388607)
+    return top
+  })
+}
+
+test('audio plays each step on its beat and a cue on its cut\'s entrance', () => {
+  const { file, hits, cuts, sections } = audio(scored())
+  assert.deepEqual(hits.map((hit) => Number(hit.at.toFixed(2))), [0, 0.5, 1, 1.5])
+  assert.deepEqual(cuts.map(({ n, bar, beat }) => ({ n, bar, beat })), [
+    { n: 1, bar: 1, beat: 1 },
+    { n: 2, bar: 1, beat: 3 },
+  ])
+  for (const cut of cuts) {
+    near(cut.off, 0, 1e-9)
+    near(cut.hit, 0, 0.005)
+  }
+  assert.deepEqual(sections.map(({ name, start, end }) => ({ name, start, end })), [{ name: 'a', start: 0, end: 2 }])
+  const [kick, rest, impact] = peaks(file, [[0, 0.1], [0.4, 0.49], [1, 1.1]])
+  assert.ok(kick > 0.2 && impact > 0.2 && rest < kick / 4, `kick ${kick}, rest ${rest}, impact ${impact}`)
+})
+
+test('audio needs no page, and two renders of one score are the same bytes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demo-video-'))
+  writeFileSync(join(dir, 'score.json'), JSON.stringify({ ...SCORE, sfx: [{ sound: 'whoosh', bar: 1, beat: 3 }] }))
+  const first = sha(audio(dir).file)
+  assert.equal(sha(audio(dir).file), first)
+})
+
+test('audio reaches the loudness the score asks for, as ffmpeg measures it', () => {
+  const pad = { sound: 'pad', patterns: { am: { bars: 2, notes: [[0, ['A3', 'C4', 'E4'], 8]] } } }
+  const { file, lufs } = audio(scored({ bpm: 120, lufs: -20, sections: [{ name: 'a', bars: 2 }], tracks: [pad] }))
+  near(lufs, -20, 0.1)
+  const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' })
+  near(Number(/I:\s+(-[\d.]+) LUFS/.exec(run.stderr.slice(run.stderr.lastIndexOf('Summary')))[1]), -20, 0.2)
+})
+
+test('every sound can be heard, as a cue', () => {
+  const names = Object.keys(SOUNDS)
+  const { file } = audio(scored({ bpm: 120, sfx: names.map((sound, i) => ({ sound, at: i * 3 + 2, reverb: 0 })) }))
+  const heard = peaks(file, names.map((_, i) => [i * 3 + 0.5, i * 3 + 3.4]))
+  assert.deepEqual(names.filter((_, i) => heard[i] < 0.01), [])
+})
+
+test('render gives the video the score\'s sound, the same bytes each time', () => {
+  const dir = scored()
+  const file = ok('render', dir, '--fps', '10', '--out', join(dir, 'a.mp4'))
+  assert.deepEqual(streams(file), ['audio', 'video'])
+  assert.equal(probe(file), `${WIDTH},${HEIGHT},20`)
+  near(Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' })), 2, 0.05)
+  assert.equal(sha(ok('render', dir, '--fps', '10', '--out', join(dir, 'b.mp4'))), sha(file))
+  assert.deepEqual(streams(ok('render', dir, '--fps', '10', '--silent')), ['video'])
+})
+
+test('render --audio uses that file in place of the score', () => {
+  const dir = scored()
+  const track = audio(dir).file
+  const plain = project()
+  assert.deepEqual(streams(ok('render', plain, '--fps', '10', '--audio', track)), ['audio', 'video'])
+  assert.equal(demo('render', plain, '--audio', join(plain, 'gone.wav')).status, 2)
+})
+
+test('audio --video takes its cuts from the video and writes a copy with the sound', () => {
+  const clip = ok('render', project(HELD))
+  const { cuts, video } = audio(scored(), '--video', clip)
+  assert.deepEqual(cuts.map(({ n, start }) => ({ n, start })), [
+    { n: 1, start: 0 },
+    { n: 2, start: 1 },
+  ])
+  near(cuts[1].hit, 0, 0.005)
+  assert.deepEqual(streams(video), ['audio', 'video'])
+})
+
+test('fit ranks first the tempo whose bar lines the cuts land on', () => {
+  const page = PAGE.replace('data-duration="1"', 'data-duration="2"').replace(
+    'data-duration="2" data-rate="2"></section>',
+    'data-duration="4"></section><section class="cut" data-duration="2"></section>',
+  )
+  const { starts, fits } = JSON.parse(ok('fit', project(page), '--json'))
+  assert.deepEqual(starts, [0, 2, 6])
+  assert.deepEqual(fits.slice(0, 2).map(({ bpm, onBar }) => ({ bpm, onBar })), [
+    { bpm: 120, onBar: 3 },
+    { bpm: 90, onBar: 1 },
+  ])
+  near(fits[0].rms, 0, 1e-9)
+  assert.ok(fits[2].rms > 0.01)
+  const given = JSON.parse(ok('fit', project(), '--at', '0,2.5,5,10', '--json'))
+  assert.deepEqual(given.starts, [0, 2.5, 5, 10])
+  assert.deepEqual({ bpm: given.fits[0].bpm, onBar: given.fits[0].onBar }, { bpm: 96, onBar: 4 })
+})
+
+test('a score with an unknown sound or a cue for a missing cut fails the run and names it', () => {
+  const gong = demo('audio', scored({ ...SCORE, sfx: [{ sound: 'gong', at: 1 }] }))
+  assert.equal(gong.status, 1)
+  assert.match(gong.stderr, /sfx 1: unknown sound "gong"; sounds are pad, /)
+  const cut = demo('render', scored({ ...SCORE, sfx: [{ sound: 'impact', cut: 9 }] }))
+  assert.equal(cut.status, 1)
+  assert.match(cut.stderr, /sfx 1: cut 9 is not one of cuts 1-2/)
 })
