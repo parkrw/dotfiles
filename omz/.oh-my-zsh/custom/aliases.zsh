@@ -10,7 +10,7 @@ alias ohmyzsh='$EDITOR ~/.oh-my-zsh'
 
 # eza — shared flags, expanded into the aliases below at definition time.
 # Add --hyperlink for clickable filenames (needs tmux >= 3.4 + a supporting terminal).
-_eza=(--colour=always --colour-scale=all --colour-scale-mode=gradient
+_eza=(--colour=always --color-scale=all --color-scale-mode=gradient
       --icons=always --classify=always --group-directories-first --git)
 # keep this line here.
 alias l="eza -l $_eza"
