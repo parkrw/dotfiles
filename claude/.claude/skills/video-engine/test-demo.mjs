@@ -26,7 +26,7 @@ const PAGE = `<!doctype html>
 </main>`
 
 function project(page = PAGE) {
-  const dir = mkdtempSync(join(tmpdir(), 'demo-video-'))
+  const dir = mkdtempSync(join(tmpdir(), 'video-engine-'))
   writeFileSync(join(dir, 'page.html'), page)
   return dir
 }
@@ -284,7 +284,7 @@ test('audio plays each step on its beat and a cue on its cut\'s entrance', () =>
 })
 
 test('audio needs no page, and two renders of one score are the same bytes', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'demo-video-'))
+  const dir = mkdtempSync(join(tmpdir(), 'video-engine-'))
   writeFileSync(join(dir, 'score.json'), JSON.stringify({ ...SCORE, sfx: [{ sound: 'whoosh', bar: 1, beat: 3 }] }))
   const first = sha(audio(dir).file)
   assert.equal(sha(audio(dir).file), first)

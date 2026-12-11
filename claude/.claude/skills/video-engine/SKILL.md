@@ -1,16 +1,16 @@
 ---
-name: demo-video
+name: video-engine
 description: Make a product demo video from one HTML page and one score - numbered cuts animated with CSS, canvas or WebGL, stepped frame by frame in a headless browser, with music and sound effects synthesised from score.json, encoded to mp4 so every render is identical. Use when asked for a demo video, an animated walkthrough, a launch clip or a screen-recording-style promo of an app, or for music and sound effects on a video that already exists. Stills come from a capture script driving the real app; the page frames, zooms and captions them.
-allowed-tools: Bash(node ~/.claude/skills/demo-video/demo.mjs:*)
+allowed-tools: Bash(node ~/.claude/skills/video-engine/demo.mjs:*)
 ---
 
-# demo-video
+# video-engine
 
 A video is one directory holding a `score.json` and a `page.html`. `demo.mjs` synthesises the score to a wav, sets a single time value on the page for each frame, screenshots it, and pipes frames and sound to ffmpeg.
 
 ```bash
-node ~/.claude/skills/demo-video/demo.mjs <audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
-node ~/.claude/skills/demo-video/demo.mjs help [command]
+node ~/.claude/skills/video-engine/demo.mjs <audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
+node ~/.claude/skills/video-engine/demo.mjs help [command]
 ```
 
 Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options.
@@ -115,9 +115,17 @@ A video's directory lives outside any product repo.
 - Nothing may depend on the clock: no `transition`, no `setTimeout`, no `requestAnimationFrame`, no `<video>`, no `<audio>`, no `display: none` on an animated element.
 - `data-rate` on `.stage` scales the whole video's speed, and on a cut that cut's: `0.8` plays 25% longer. A stage rate moves every cut off the score's beats, so with a score change the pace with `bpm` and the cut durations.
 
+## Text
+
+Featured text is what a cut puts on screen to be read: a title, a caption, a callout, typed text. Text inside a still that the cut does not point at is not featured.
+
+Every featured text stays whole on screen long enough for a viewer at a normal reading speed to read it twice in full. Normal is 3 words a second, so the hold is words x 2 / 3 seconds: six words need 4 s. The hold runs from the frame the text's entrance ends, for typed text its last character, to the frame its exit begins. Texts on screen together add their words.
+
+When a text does not fit its hold, cut words or lengthen the cut by whole beats. Never shorten the hold.
+
 ## Stills
 
-Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. Each video gets its own `capture.mjs` that imports `launch` from `~/.claude/skills/demo-video/browser.mjs`, drives the app, and writes `captured/*.png`.
+Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. Each video gets its own `capture.mjs` that imports `launch` from `~/.claude/skills/video-engine/browser.mjs`, drives the app, and writes `captured/*.png`.
 
 Keep `captured/` and `out/` out of version control: stills of a product stay out of any repo.
 
@@ -129,9 +137,9 @@ A new video starts with its sound:
 
 1. Write `score.json`: the tempo, the sections, the parts. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
 2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
-3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end.
+3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Count the words of each featured text and give it the hold that Text asks for.
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
-5. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` cannot tell that a hold is too short to read or a move too fast: those stay the human's notes.
+5. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` does not count words, so check each text's hold against Text yourself; a move too fast stays the human's note.
 6. Add the `sfx` cues for what the cuts now show, by `cut` and `offset`. Run `audio` again: `off the beat` should be 0 ms for every cut, and `nearest hit` shows which entrances a sound marks.
 7. Pacing and sound are the human's call: start `preview` and give them the URL.
 8. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
@@ -145,4 +153,4 @@ A video that already exists gets sound written to it:
 
 ## Tests
 
-From a project root with Playwright: `node --test ~/.claude/skills/demo-video/test-demo.mjs`.
+From a project root with Playwright: `node --test ~/.claude/skills/video-engine/test-demo.mjs`.
