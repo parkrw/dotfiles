@@ -9,7 +9,7 @@ allowed-tools: Bash(node ~/.claude/skills/video-engine/demo.mjs:*)
 A video is one directory holding a `score.json` and a `page.html`. `demo.mjs` synthesises the score to a wav, sets a single time value on the page for each frame, screenshots it, and pipes frames and sound to ffmpeg.
 
 ```bash
-node ~/.claude/skills/video-engine/demo.mjs <audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
+node ~/.claude/skills/video-engine/demo.mjs <score|audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
 node ~/.claude/skills/video-engine/demo.mjs help [command]
 ```
 
@@ -17,6 +17,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 
 | Command | Result |
 | --- | --- |
+| `score` | A starting `score.json` in the house style, one section per `role:bars` in `--sections`. |
 | `audio` | `out/audio.wav` from `score.json`, then its measures: loudness, peak, each band's share of the energy, each section's time and level, silences, and each cut's beat and nearest hit. |
 | `fit` | The tempos whose beats an existing video's cuts land on, best first, and how far each cut is from its beat. |
 | `info` | The timeline as JSON: stage size, duration, each cut's start and end. |
@@ -34,6 +35,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--audio FILE` | the score | `render` with this sound file instead, such as a track a person made. |
 | `--silent` | off | `render` without sound. |
 | `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
+| `--sections LIST` | none | `score` lays out these sections, e.g. `intro:2,break:6,drop:4,peak:8,tail:4`. |
 | `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
 | `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
 | `--at T[,T...]` | cut entrances | `strip` around these times in seconds; `fit` these times. |
@@ -95,6 +97,38 @@ Write the music as a person would arrange it:
 
 Nothing here can hear. `audio` shows that the mix is balanced and that hits land on cuts; whether it is good is the human's call, from `preview`. A track a person made goes in with `render --audio FILE`; `audio FILE` measures it.
 
+## House style
+
+`score <dir> --sections intro:2,lift:2,groove:4,break:6,drop:4,peak:8,light:6,outro:2,tail:4` writes the music the human approved: progressive house at 128 bpm in D minor, with a pad that pumps against the kick, a pluck arp on a dotted delay that brightens from section to section, chord stabs off the downbeat and a pluck lead. It writes no sound effects and leaves a score that is already there alone. Start a new video's sound from it unless the human asks for another kind of music; `house.json` beside this file holds the parts.
+
+| Role | Plays |
+| --- | --- |
+| `intro` | Pad and a dark arp, no drums. |
+| `lift` | Kick, a pulsing bass and the arp. |
+| `groove` | `lift` with the pumping pad, offbeat hat and shaker. |
+| `break` | Pad and a thin arp, then a snare roll through its last two bars. |
+| `drop` | Kick, clap, hats, held bass, bright arp and chord stabs. |
+| `peak` | `drop` with the lead, an eight-bar hook. |
+| `light` | `drop` with half the stabs and no shaker. |
+| `outro` | `peak`, for a bar or two before the tail. |
+| `tail` | No drums: held pad, thin arp and a slow keys line. |
+
+The sound effects follow the same taste:
+
+- Typed text is the one loud effect. Type one character on every sixteenth note, with a `key` cue under each at `gain` 0 (`every` is a quarter of a beat), in a `break`. The break's snare roll and a `riser` two bars long then carry it into the `drop`.
+- Every other cue sits at -11 dB or lower. With the keys on top, `audio` reports loudness a couple of dB under target; leave it there.
+- No `whoosh` and no `reverse`: a swipe between shots takes no sound.
+- No `tick` and no `bell`: both sting. Keep a lead below C6.
+- `pop` is a bloop: once or twice in a video at most.
+- A run of marks, such as one per hovered card, is a quiet `pluck` on a different note of the chord each time, panned left and right in turn.
+- A pointer click is a `key` at -6. An `impact` marks the drop and the closing cut, and nothing else.
+
+And the picture:
+
+- About 70 seconds. The opening cut is two bars: the name and two or three words.
+- A component on show holds for at least three beats.
+- Show the site before apps built with it: the home page scrolling, a component page, a docs page. A scrolling page rests at each stop.
+
 ## The page
 
 A video's directory lives outside any product repo.
@@ -135,7 +169,7 @@ Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that 
 
 A new video starts with its sound:
 
-1. Write `score.json`: the tempo, the sections, the parts. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
+1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
 2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
 3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Count the words of each featured text and give it the hold that Text asks for.
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.

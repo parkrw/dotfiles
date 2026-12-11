@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,7 @@ import { launch } from './browser.mjs'
 const USAGE = `usage: demo.mjs <command> <dir|file> [options]
        demo.mjs help [command]
 
+  score     write a starting score.json in the house style, one section per role
   audio     write the wav from score.json and measure it against the cuts
   fit       list the tempos whose beats the cuts land on, for music written to a finished video
   info      print the timeline as JSON: size, duration, each cut's start and end
@@ -32,7 +33,21 @@ const OPTION = {
   out: '--out FILE      output file',
 }
 
+const HOUSE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'house.json'), 'utf8'))
+const ROLES = Object.entries(HOUSE.roles)
+  .map(([role, parts]) => `  ${role.padEnd(8)}${parts}`)
+  .join('\n')
+
 const HELP = {
+  score: `usage: demo.mjs score <dir> --sections ROLE:BARS[,ROLE:BARS...]
+  Writes <dir>/score.json in the house style, ${HOUSE.name} at ${HOUSE.bpm} bpm, with one section
+  per ROLE:BARS in the order given and no sound effects. A role named twice gets a second
+  section, "drop-2". The chords repeat every four bars from each section's start. Leaves a
+  score that is already there alone. The directory needs no page yet.
+
+${ROLES}
+
+  --sections LIST e.g. intro:2,lift:2,groove:4,break:6,drop:4,peak:8,light:6,outro:2,tail:4`,
   audio: `usage: demo.mjs audio <dir|file> [options]
   Renders <dir>/score.json to a wav and prints what it measures: loudness, peak, each band's share
   of the energy, each section's time and level, every stretch of silence, and for each cut the
@@ -134,11 +149,13 @@ const { values: opts, positionals } = parseArgs({
     silent: { type: 'boolean', default: false },
     video: { type: 'string' },
     bpm: { type: 'string', default: '80-140' },
+    sections: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
 
-const COMMANDS = { audio, fit, info, sheet, strip, motion, render, preview }
+const COMMANDS = { score, audio, fit, info, sheet, strip, motion, render, preview }
+const NEEDS_NO_PAGE = ['score', 'audio']
 const READS_A_FILE = ['audio', 'fit', 'strip', 'motion']
 const [command, targetArg] = positionals[0] === 'help' ? positionals.slice(1) : positionals
 if (opts.help || positionals[0] === 'help') {
@@ -154,7 +171,7 @@ if (video && !READS_A_FILE.includes(command))
   fail(`${command} takes a directory holding ${opts.page}; only ${READS_A_FILE.join(', ')} read a file`)
 const dir = video ? dirname(target) : target
 const paged = existsSync(join(dir, opts.page))
-if (!video && !paged && command !== 'audio') fail(`no ${opts.page} in ${dir}`)
+if (!video && !paged && !NEEDS_NO_PAGE.includes(command)) fail(`no ${opts.page} in ${dir}`)
 const FPS = Number(opts.fps ?? 30)
 const PLAYER = join(dirname(fileURLToPath(import.meta.url)), 'player.js')
 const TYPES = {
@@ -572,6 +589,58 @@ async function strip() {
     console.log(file)
   }
   await close()
+}
+
+// Nested lists of notes stay one to a line, so a pattern reads as its bars.
+function pretty(value, pad = '') {
+  const flat = JSON.stringify(value)
+  if (typeof value !== 'object' || value === null || flat.length <= 96) return flat
+  const inner = `${pad}  `
+  const rows = Array.isArray(value)
+    ? value.map((item) => pretty(item, inner))
+    : Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${pretty(item, inner)}`)
+  const [open, close] = Array.isArray(value) ? '[]' : '{}'
+  return `${open}\n${rows.map((row) => inner + row).join(',\n')}\n${pad}${close}`
+}
+
+function score() {
+  const file = join(dir, 'score.json')
+  if (existsSync(file)) wrong(`${file} is already there: move it aside to start a new one`)
+  const count = {}
+  const sections = (opts.sections ?? '').split(',').map((part) => {
+    const [role, bars] = part.split(':')
+    if (!Object.hasOwn(HOUSE.roles, role) || !/^[1-9]\d*$/.test(bars ?? ''))
+      fail(`--sections takes ROLE:BARS[,ROLE:BARS...], not ${JSON.stringify(part)}\nroles:\n${ROLES}`)
+    count[role] = (count[role] ?? 0) + 1
+    return { name: count[role] > 1 ? `${role}-${count[role]}` : role, bars: Number(bars), role }
+  })
+  const tracks = HOUSE.tracks.flatMap(({ roles, patterns, ...track }) => {
+    const used = {}
+    const play = {}
+    for (const section of sections) {
+      const name = roles[section.role]
+      if (!name) continue
+      const pattern = patterns[name]
+      if (!pattern.ends) {
+        used[name] = pattern
+        play[section.name] = name
+        continue
+      }
+      // A pattern that ends its section, such as a roll into a drop, is moved against the section's last bar.
+      const shift = (section.bars - pattern.bars) * 4
+      const fitted = `${name}-${section.bars}`
+      used[fitted] = {
+        bars: section.bars,
+        notes: pattern.notes.filter(([at]) => at + shift >= 0).map(([at, ...note]) => [at + shift, ...note]),
+      }
+      play[section.name] = fitted
+    }
+    return Object.keys(play).length ? [{ ...track, patterns: used, play }] : []
+  })
+  mkdirSync(dir, { recursive: true })
+  const { bpm, human } = HOUSE
+  writeFileSync(file, `${pretty({ bpm, human, sections: sections.map(({ name, bars }) => ({ name, bars })), tracks, sfx: [] })}\n`)
+  console.log(file)
 }
 
 function readScore() {
