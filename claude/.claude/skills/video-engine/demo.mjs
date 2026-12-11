@@ -12,7 +12,7 @@ import { launch } from './browser.mjs'
 const USAGE = `usage: demo.mjs <command> <dir|file> [options]
        demo.mjs help [command]
 
-  score     write a starting score.json in the house style, one section per role
+  score     write a starting score.json in the house style or another, one section per role
   audio     write the wav from score.json and measure it against the cuts
   fit       list the tempos whose beats the cuts land on, for music written to a finished video
   info      print the timeline as JSON: size, duration, each cut's start and end
@@ -33,21 +33,27 @@ const OPTION = {
   out: '--out FILE      output file',
 }
 
-const HOUSE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'house.json'), 'utf8'))
-const ROLES = Object.entries(HOUSE.roles)
-  .map(([role, parts]) => `  ${role.padEnd(8)}${parts}`)
-  .join('\n')
+const STYLES = Object.fromEntries(
+  ['house', 'funk'].map((name) => [name, JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `${name}.json`), 'utf8'))]),
+)
+const rolesOf = (style) =>
+  Object.entries(style.roles)
+    .map(([role, parts]) => `  ${role.padEnd(8)}${parts}`)
+    .join('\n')
 
 const HELP = {
-  score: `usage: demo.mjs score <dir> --sections ROLE:BARS[,ROLE:BARS...]
-  Writes <dir>/score.json in the house style, ${HOUSE.name} at ${HOUSE.bpm} bpm, with one section
-  per ROLE:BARS in the order given and no sound effects. A role named twice gets a second
-  section, "drop-2". The chords repeat every four bars from each section's start. Leaves a
-  score that is already there alone. The directory needs no page yet.
+  score: `usage: demo.mjs score <dir> --sections ROLE:BARS[,ROLE:BARS...] [--style NAME]
+  Writes <dir>/score.json in a style the human approved, with one section per ROLE:BARS in the
+  order given and no sound effects. A role named twice gets a second section, "drop-2". The
+  chords repeat every four bars from each section's start. Leaves a score that is already there
+  alone. The directory needs no page yet.
 
-${ROLES}
+${Object.entries(STYLES)
+  .map(([name, style]) => `  --style ${name}: ${style.name}, ${style.bpm} bpm\n${rolesOf(style)}`)
+  .join('\n\n')}
 
-  --sections LIST e.g. intro:2,lift:2,groove:4,break:6,drop:4,peak:8,light:6,outro:2,tail:4`,
+  --sections LIST e.g. intro:2,lift:2,groove:4,break:6,drop:4,peak:8,light:6,outro:2,tail:4
+  --style NAME    ${Object.keys(STYLES).join(' or ')} (default house)`,
   audio: `usage: demo.mjs audio <dir|file> [options]
   Renders <dir>/score.json to a wav and prints what it measures: loudness, peak, each band's share
   of the energy, each section's time and level, every stretch of silence, and for each cut the
@@ -150,6 +156,7 @@ const { values: opts, positionals } = parseArgs({
     video: { type: 'string' },
     bpm: { type: 'string', default: '80-140' },
     sections: { type: 'string' },
+    style: { type: 'string', default: 'house' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
@@ -606,15 +613,17 @@ function pretty(value, pad = '') {
 function score() {
   const file = join(dir, 'score.json')
   if (existsSync(file)) wrong(`${file} is already there: move it aside to start a new one`)
+  const style = STYLES[opts.style]
+  if (!style) fail(`--style takes ${Object.keys(STYLES).join(' or ')}, not ${JSON.stringify(opts.style)}`)
   const count = {}
   const sections = (opts.sections ?? '').split(',').map((part) => {
     const [role, bars] = part.split(':')
-    if (!Object.hasOwn(HOUSE.roles, role) || !/^[1-9]\d*$/.test(bars ?? ''))
-      fail(`--sections takes ROLE:BARS[,ROLE:BARS...], not ${JSON.stringify(part)}\nroles:\n${ROLES}`)
+    if (!Object.hasOwn(style.roles, role) || !/^[1-9]\d*$/.test(bars ?? ''))
+      fail(`--sections takes ROLE:BARS[,ROLE:BARS...], not ${JSON.stringify(part)}\n${opts.style} roles:\n${rolesOf(style)}`)
     count[role] = (count[role] ?? 0) + 1
     return { name: count[role] > 1 ? `${role}-${count[role]}` : role, bars: Number(bars), role }
   })
-  const tracks = HOUSE.tracks.flatMap(({ roles, patterns, ...track }) => {
+  const tracks = style.tracks.flatMap(({ roles, patterns, ...track }) => {
     const used = {}
     const play = {}
     for (const section of sections) {
@@ -638,8 +647,9 @@ function score() {
     return Object.keys(play).length ? [{ ...track, patterns: used, play }] : []
   })
   mkdirSync(dir, { recursive: true })
-  const { bpm, human } = HOUSE
-  writeFileSync(file, `${pretty({ bpm, human, sections: sections.map(({ name, bars }) => ({ name, bars })), tracks, sfx: [] })}\n`)
+  // A style's own swing and loudness target go into the score; one without them leaves the defaults.
+  const { name, roles, tracks: parts, ...whole } = style
+  writeFileSync(file, `${pretty({ ...whole, sections: sections.map(({ name, bars }) => ({ name, bars })), tracks, sfx: [] })}\n`)
   console.log(file)
 }
 

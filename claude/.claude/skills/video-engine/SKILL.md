@@ -17,7 +17,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 
 | Command | Result |
 | --- | --- |
-| `score` | A starting `score.json` in the house style, one section per `role:bars` in `--sections`. |
+| `score` | A starting `score.json` in the house style, or the one `--style` names, one section per `role:bars` in `--sections`. |
 | `audio` | `out/audio.wav` from `score.json`, then its measures: loudness, peak, each band's share of the energy, each section's time and level, silences, and each cut's beat and nearest hit. |
 | `fit` | The tempos whose beats an existing video's cuts land on, best first, and how far each cut is from its beat. |
 | `info` | The timeline as JSON: stage size, duration, each cut's start and end. |
@@ -36,6 +36,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--silent` | off | `render` without sound. |
 | `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
 | `--sections LIST` | none | `score` lays out these sections, e.g. `intro:2,break:6,drop:4,peak:8,tail:4`. |
+| `--style NAME` | `house` | `score` writes this style: `house` or `funk`. |
 | `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
 | `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
 | `--at T[,T...]` | cut entrances | `strip` around these times in seconds; `fit` these times. |
@@ -123,6 +124,34 @@ The sound effects follow the same taste:
 - A run of marks, such as one per hovered card, is a quiet `pluck` on a different note of the chord each time, panned left and right in turn.
 - A pointer click is a `key` at -6. An `impact` marks the drop and the closing cut, and nothing else.
 
+### The funk style
+
+`score <dir> --style funk --sections open:2,enter:4,loop:4,build:4,bright:2,peak:2,drop:4,break:2,drop:4,outro:2` writes the other music the human approved, for a product walkthrough: 100 bpm in A Dorian, a chopped funk loop that starts muffled and is let out of its filter a section at a time, under a pad that pumps against the kick and an arp on a dotted echo. One part arrives per section, so the level climbs about 5 dB from `open` to `drop`. Use it when the human asks for this sound or for a slower, funkier video; `funk.json` holds the parts.
+
+| Role | Plays |
+| --- | --- |
+| `open` | Pad, a plucked motif on a dotted echo and a deep sine, no drums. |
+| `enter` | `open` with the kick, a light hat and a rolling bass in place of the sine. |
+| `loop` | Kick, hat, rolling bass, dark pad and the funk loop, muffled. |
+| `build` | The loop a step brighter, with the clap, an off-beat bass and a muffled arp. |
+| `bright` | `build` a step brighter, with driving hats and the open hat. |
+| `peak` | Everything open, a walking bass and the shaker. |
+| `drop` | `peak` with the melody, long notes in the middle of the keyboard. |
+| `break` | No kick: pad, the muffled loop and arp, a light hat. Put it under the text that comes before the video's one big press. |
+| `outro` | No drums: a held chord, one fading bar of the arp and a long sine. |
+
+Its sound effects, where they differ from the list above:
+
+- The music sits low, at `lufs` -22.3, and the typing is the loudest thing in the video. Set every other cue against the typing's `gain`: a headline's words 0 to -5 under it, a pointer press -6, a typed digit inside the app -9 to -14, a badge or a stamp's hat -4, a swipe's `whoosh` -23, the `impact` on the big press -19.
+- Typed text is typed as a person types: about eight characters a second, the gaps uneven, a longer one after each word, the first letter of a word harder, and a `kick` at -18 under each space. One `key` a character, each its own cue with its own `gain` and `pan`, never `repeat`: a run at one spacing is a machine gun. No `click` and no `rim` in it.
+- A headline that arrives a word at a time takes `key`, `rim`, `key`, `click`, a sixteenth apart, panned left and right in turn.
+- A badge that pops onto the screen is one closed `hat`. A stamp is a `key` and a `hat` on the beat, where the music's kick is the thud under it. The "ready" mark is one `openhat`. None of them takes a pitched note: a `keys` or `pluck` note a badge, in key or not, was turned down, and so was a rising run of them.
+- A new part arrives on a `reverse` swell one bar long, at -26, in place of a drum fill; the style writes none, so add one at each `section` where a part enters. A `whoosh` under a swipe is allowed here, at -23.
+- A sonar ping is a `bell` at E5 with `reverb` 1, struck eight times at once at -24 each so it rings nearly pure, then again a beat and two beats later at -34 and -42. Not `sub`: its chirp reads as a toy.
+- Keep every melody at or below D5.
+
+What the human turned down on the way, in any style: trance, lo-fi, a `riser` into the drop, a snare roll as the only build, an effect taken out when it could have been re-voiced, and a first bar that plays a loop on a strict grid with nothing held under it.
+
 And the picture:
 
 - About 70 seconds. The opening cut is two bars: the name and two or three words.
@@ -169,7 +198,7 @@ Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that 
 
 A new video starts with its sound:
 
-1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
+1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from, or with `--style funk` the funk style's. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
 2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
 3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Count the words of each featured text and give it the hold that Text asks for.
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
