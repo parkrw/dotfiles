@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -126,6 +126,18 @@ test('two renders of one page are the same bytes', () => {
   const first = sha(ok('render', dir, '--fps', '10', '--out', join(dir, 'a.mp4')))
   const second = sha(ok('render', dir, '--fps', '10', '--out', join(dir, 'b.mp4')))
   assert.equal(first, second)
+})
+
+test('a render stopped midway leaves the previous video whole', async () => {
+  const dir = project(PAGE.replace('data-duration="2"', 'data-duration="40"'))
+  const file = ok('render', dir, '--fps', '5', '--cuts', '1')
+  const before = sha(file)
+  const child = spawn('node', [DEMO, 'render', dir, '--fps', '30'], { stdio: 'ignore' })
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  child.kill('SIGTERM')
+  await new Promise((resolve) => child.once('exit', resolve))
+  assert.equal(sha(file), before)
+  assert.deepEqual(readdirSync(dirname(file)).filter((name) => name.includes('.part.')), [])
 })
 
 test('--scale sets output pixels per stage pixel', () => {

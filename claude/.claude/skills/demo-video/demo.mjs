@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -190,6 +190,7 @@ async function render() {
   const first = Math.round(cuts[0].start * fps)
   const last = Math.round(cuts.at(-1).end * fps)
   const file = outFile('demo.mp4')
+  const part = `${file}.${process.pid}.part.mp4`
   const ffmpeg = spawn(
     'ffmpeg',
     [
@@ -198,11 +199,17 @@ async function render() {
       '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p',
       '-movflags', '+faststart', '-bitexact',
-      file,
+      part,
     ],
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
   const encoded = once(ffmpeg, 'exit')
+  for (const signal of ['SIGINT', 'SIGTERM'])
+    process.once(signal, () => {
+      ffmpeg.kill('SIGKILL')
+      rmSync(part, { force: true })
+      process.exit(130)
+    })
   for (let frame = first; frame < last; frame++) {
     await page.evaluate((at) => window.demo.seek(at), frame / fps)
     const png = await page.screenshot({ type: 'png' })
@@ -213,7 +220,11 @@ async function render() {
   const [code] = await encoded
   process.stderr.write(`\r${last - first}/${last - first} frames\n`)
   await close()
-  if (code !== 0) process.exit(1)
+  if (code !== 0) {
+    rmSync(part, { force: true })
+    process.exit(1)
+  }
+  renameSync(part, file)
   console.log(file)
 }
 
