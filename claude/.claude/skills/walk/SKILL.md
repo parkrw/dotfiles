@@ -15,7 +15,7 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
   findings, and flags what could be better. A change no source explains
   stops the walk until you settle it.
 
-  /walk                 this branch against origin/HEAD
+  /walk                 this checkout's branch against origin/HEAD
   /walk <branch>        that branch
   /walk <PR#>           that PR
   /walk --base <ref>    against <ref>
@@ -34,7 +34,7 @@ Read-only: no edits, commits or GitHub writes. The only writes are tasklog `deci
 
 Before step 0, without printing it:
 
-1. **Diff.** No argument → the current branch. A branch → its checkout from `git worktree list`, else diff by ref. A PR number → `gh pr view N --json headRefName,baseRefName,title,body,url,closingIssuesReferences` and `gh pr diff N`. Base: `--base`, else the PR's base, else `origin/HEAD`. Read `git diff --stat <base>...<head>` and `git diff <base>...<head>`.
+1. **Diff.** No argument → the session's working directory: checkout `git rev-parse --show-toplevel`, branch `git branch --show-current`. On the default branch (`git rev-parse --abbrev-ref origin/HEAD` names it) or a detached HEAD, list the branches from `git worktree list` and ask which to walk. A branch → its checkout from `git worktree list`, else diff by ref. A PR number → `gh pr view N --json headRefName,baseRefName,title,body,url,closingIssuesReferences` and `gh pr diff N`. Base: `--base`, else the PR's base, else `origin/HEAD`. Read `git diff --stat <base>...<head>` and `git diff <base>...<head>`.
 2. **Intent**, most authoritative first:
    - tasklog: the row whose `branch` is the target in `tasklog show --all --json`, then `tasklog brief <plan> <code>`: plan section, brief, decisions, progress, `finding`, `review` and `proof` events. Exit 2 means no log owns the repo; go on without it.
    - The PR title and body, its linked issue (`gh issue view N`), and the commits: `git log --format='%h %s%n%b' <base>..<head>`.
