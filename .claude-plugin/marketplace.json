@@ -1,0 +1,13 @@
+{
+  "name": "parkrw",
+  "owner": {
+    "name": "parkrw"
+  },
+  "plugins": [
+    {
+      "name": "tasklog",
+      "source": "./plugins/tasklog",
+      "description": "The /draft, /fan, /ftl workflow with its hooks and tasklog."
+    }
+  ]
+}

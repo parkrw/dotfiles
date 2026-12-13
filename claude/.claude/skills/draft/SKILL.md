@@ -1,6 +1,6 @@
 ---
 name: draft
-description: Turn a prompt into a tasklog plan in plan mode - rewrite the prompt into a spec, settle every open question with the user, write the plan file with a section and a brief per row, then after approval import it with tasklog plan import, ready for /fan --plan <slug>. e.g. /draft "move billing off legacy-billing", /draft --plan <slug> (re-draft a plan's planned rows), /draft --help.
+description: Turn a prompt into a tasklog plan in plan mode - rewrite the prompt into a spec, settle every open question with the user, write the plan file with a section and a brief per row, then after approval import it with tasklog plan import, ready for /fan --plan <slug>. e.g. /draft "move billing to a new provider", /draft --plan <slug> (re-draft a plan's planned rows), /draft --help.
 ---
 
 ## Help
@@ -42,7 +42,7 @@ Read the rules file (`AGENTS.md`, `CLAUDE.md`), the code the prompt names, and `
 - **In scope** and **Out of scope**
 - **Constraints**: the repo rules and behavior that must not change
 - **Done when**: observable outcomes
-- **Open questions**, each with your recommended answer and its reason. Work that adds or changes a route, a stored record or a vendor call also asks each question that applies under Invariants in `/ftl` Orient 2a (`~/.claude/skills/ftl/SKILL.md`): who may write, what text a customer sees, what a retry does after a lost reply.
+- **Open questions**, each with your recommended answer and its reason. Work that adds or changes a route, a stored record or a vendor call also asks each question that applies under Invariants in `/ftl` Orient 2a (`${CLAUDE_SKILL_DIR}/../ftl/SKILL.md`): who may write, what text a customer sees, what a retry does after a lost reply.
 
 Print it and end the turn. Loop until no question is open and the user says the spec is right. Each answer becomes a `## Decisions` bullet, stated as settled.
 
@@ -52,7 +52,7 @@ Read what the rows will touch; grep-verify every `file:line`. Split as `/fan` Pl
 
 ## 3. Write the plan file
 
-In exactly this shape, the one `tasklog plan import` reads. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`. `effort`: `xhigh` for a row `/fan` § Model tiers names (`~/.claude/skills/fan/SKILL.md`), `high` otherwise.
+In exactly this shape, the one `tasklog plan import` reads. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`. `effort`: `xhigh` for a row `/fan` § Model tiers names (`${CLAUDE_SKILL_DIR}/../fan/SKILL.md`), `high` otherwise.
 
 ```markdown
 # <Title>
@@ -85,7 +85,7 @@ Out of scope: <one line>
 Done when: <the exact gate commands and the outcomes they prove>
 ```
 
-Write each brief as `/fan` § State specifies a row brief (`~/.claude/skills/fan/SKILL.md`, the paragraph starting "Every row also gets a row brief"): for a zero-context reader, only what a fresh read of the repo will not give.
+Write each brief as `/fan` § State specifies a row brief (`${CLAUDE_SKILL_DIR}/../fan/SKILL.md`, the paragraph starting "Every row also gets a row brief"): for a zero-context reader, only what a fresh read of the repo will not give.
 
 ## 4. Check
 

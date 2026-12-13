@@ -1,0 +1,9 @@
+{
+  "name": "tasklog",
+  "description": "Plan with /draft, fan rows out to tmux workers with /fan, ship each through /ftl to a reviewed PR, tracked in tasklog.",
+  "author": {
+    "name": "parkrw"
+  },
+  "homepage": "https://github.com/parkrw/dotfiles",
+  "license": "MIT"
+}

@@ -1,6 +1,6 @@
 ---
 name: fan
-description: "Fan tasks out to concurrent Claude sessions, one task per git worktree, one tmux pane per worker, batched by disjoint write scopes. Tasks are tasklog (worklog) rows, each with its section in the plan file and a brief; GitHub issues only after the user says yes. Built for shared repos - the plan file and the rows live outside the repo, and GitHub sees only ordinary branches and PRs (and issues, when approved) in the repo's own measured conventions. Works the list to the end: each worker is one /ftl --row <plan> <code> --ship, to a green PR, and the head watches open PRs with pr-wait, re-ships stale ones, and fans the next batch as merges unblock it. e.g. /fan \"goal\" (plan, write tasklog rows, first batch), /fan --plan <slug> (fan a tasklog plan), /fan (fan out the ready batch; adopts the repo's open tasklog plan when this lane has none), /fan NN [MM ..] (exactly these, one worker and worktree each), /fan --adjust (reconcile and replan), /fan --help."
+description: "Fan tasks out to concurrent Claude sessions, one task per git worktree, one tmux pane per worker, batched by disjoint write scopes. Tasks are tasklog rows, each with its section in the plan file and a brief; GitHub issues only after the user says yes. Built for shared repos - the plan file and the rows live outside the repo, and GitHub sees only ordinary branches and PRs (and issues, when approved) in the repo's own measured conventions. Works the list to the end: each worker is one /ftl --row <plan> <code> --ship, to a green PR, and the head watches open PRs with pr-wait, re-ships stale ones, and fans the next batch as merges unblock it. e.g. /fan \"goal\" (plan, write tasklog rows, first batch), /fan --plan <slug> (fan a tasklog plan), /fan (fan out the ready batch; adopts the repo's open tasklog plan when this lane has none), /fan NN [MM ..] (exactly these, one worker and worktree each), /fan --adjust (reconcile and replan), /fan --help."
 ---
 
 ## Help
@@ -10,7 +10,7 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
 ```
 /fan - fan tasks out to worktrees, in the repo's own voice
 
-  Plans in tasklog (worklog), every row with its plan-file section and a
+  Plans in tasklog, every row with its plan-file section and a
   brief - GitHub issues only after you say yes - and runs one Claude
   session per task in a sibling worktree, started with one line,
   /ftl --row <plan> <code> --ship:
@@ -44,7 +44,7 @@ Concurrent task-driven work in a repo other people read. The head (this session)
 Two invariants hold in every mode:
 
 - **Nothing private touches the repo or GitHub.** The plan file lives in `$FAN` (below); rows, briefs and reports live in tasklog. The repo tree gets only the change itself - no `TODO/`, `HANDOFF.md`, reports, or markers. Worktrees are siblings of the checkout, never inside it.
-- **Every task is a planned tasklog row.** `tasklog` (`worklog` in Acme repos) is the task store, in every plan, and every row has its section in the plan's file (`ref`) and a row brief; `tasklog state` refuses a row without them. A repo no log owns (`tasklog` exits 2) is not fanned. A row that lacks one is never filled in after the fact: it stays out of every batch. GitHub issues - creating, reading, searching, linking - are used only after the user says yes to one question, `Use GitHub issues for <repo>'s tasks in this lane?`, recorded on Refs' `issues:` line (§ Issues).
+- **Every task is a planned tasklog row.** `tasklog` is the task store, in every plan, and every row has its section in the plan's file (`ref`) and a row brief; `tasklog state` refuses a row without them. A repo no log owns (`tasklog` exits 2) is not fanned. A row that lacks one is never filled in after the fact: it stays out of every batch. GitHub issues - creating, reading, searching, linking - are used only after the user says yes to one question, `Use GitHub issues for <repo>'s tasks in this lane?`, recorded on Refs' `issues:` line (§ Issues).
 - **Everything public is in the repo's voice.** Issue titles and bodies, labels, branch names, commit subjects, PR titles and bodies follow what is measured from the lead's own work (§ Voice), not this skill's vocabulary. A reader of the repo sees a teammate at work.
 
 All repo rules and the user's git gates apply. This skill sequences them and never relaxes them. `$SP` below is this session's scratchpad directory.
@@ -285,7 +285,7 @@ Every row `merged` or `dropped` (`tasklog show $PLAN` prints none): move `plan.m
 
 ## Decision point
 
-When § Run stops, and at close: route via `~/.claude/skills/shared/next-command.md` and emit exactly one `Next:` block.
+When § Run stops, and at close: route via `${CLAUDE_SKILL_DIR}/../shared/next-command.md` and emit exactly one `Next:` block.
 
 ## Context budget
 

@@ -152,6 +152,21 @@ class Gate(unittest.TestCase):
         self.write_transcript([expansion])
         self.check(["git commit -m x", "claude-review -C /w", "git push"], "defer")
 
+    def test_from_the_plugin_layout_the_denial_names_the_plugins_skill_dir(self):
+        plugin = os.path.join(self.home, "plugin")
+        scripts = os.path.join(plugin, "hooks", "scripts")
+        os.makedirs(scripts)
+        os.makedirs(os.path.join(plugin, "skills"))
+        for name in ("ftl-mode-gate.py", "suite-gate.py"):
+            os.symlink(os.path.join(HERE, name), os.path.join(scripts, name))
+        os.symlink(SKILL, os.path.join(plugin, "skills", "ftl"))
+        self.start("ship")
+        payload = {"session_id": "s1", "transcript_path": self.transcript, "tool_input": {"command": "git push"}}
+        p = subprocess.run([os.path.join(scripts, "ftl-mode-gate.py")], input=json.dumps(payload),
+                           capture_output=True, text=True, env=self.env())
+        reason = json.loads(p.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn(os.path.join(plugin, "skills", "ftl", "check.md"), reason)
+
     def test_kill_switch_and_missing_transcript_let_it_run(self):
         self.start("ship")
         os.remove(self.transcript)

@@ -4,8 +4,8 @@
 # and a split into vertical slices can be considered early. Advisory only.
 # Silent under the warn threshold and on non-commits.
 # Per-script kill switch: touch ~/.claude/hooks/.no-branch-size-warn
-source "$HOME/.claude/hooks/scripts/common.sh"
-source "$HOME/.claude/hooks/scripts/pr-size-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/pr-size-lib.sh"
 
 check_disabled
 require_jq

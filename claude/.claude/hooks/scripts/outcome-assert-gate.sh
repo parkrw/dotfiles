@@ -11,7 +11,7 @@
 # Per repo, where the repo's own test conventions win: list its main checkout
 # in ~/.claude/hooks/outcome-assert-off-repos, one absolute path per line;
 # symlinked paths resolve.
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 OFF_REPOS="$HOOKS_DIR/outcome-assert-off-repos"
 

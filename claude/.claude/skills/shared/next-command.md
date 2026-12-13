@@ -6,7 +6,7 @@ Shared by `/fan` and `/spawn`. When a skill finishes a unit of work and knows wh
 
 | Signal | How to read it |
 |---|---|
-| Plan store | An open tasklog plan for this repo: `tasklog plan list all` (exit 2: no log owns the repo), then `tasklog show <plan> --json` with any row not `merged`/`dropped` → fan-managed. The status words below are `/fan`'s names for tasklog states (`~/.claude/skills/fan/SKILL.md` § State). |
+| Plan store | An open tasklog plan for this repo: `tasklog plan list all` (exit 2: no log owns the repo), then `tasklog show <plan> --json` with any row not `merged`/`dropped` → fan-managed. The status words below are `/fan`'s names for tasklog states (`../fan/SKILL.md` from this file, § State). |
 | Ready rows | `status ready` whose deps are all `landed` (or their issue is closed). `inflight`, `review`, `shipped` are not ready. |
 | Independence | Two ready rows are independent only if neither depends on the other **and** their `owns` globs are disjoint (containment is overlap). A row with no `owns` counts as not independent. |
 | Size | The `est` column (`~S` ≤100, `~M` 100-300, `~L` 300+ lines). |

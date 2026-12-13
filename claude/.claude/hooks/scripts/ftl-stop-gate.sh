@@ -22,7 +22,7 @@
 # turns. A prompt that changes the subject right after a resumable wait is
 # judged once: the hook cannot tell it from an answer.
 # Kill switch: ~/.claude/hooks/.no-ftl-stop-gate
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq
@@ -163,7 +163,7 @@ else
     bodies=$(git -C "$wt" log --format=%b "origin/$default..HEAD" 2>/dev/null || true)
     [[ -z "${bodies//[[:space:]]/}" ]] ||
       failed+=("a commit on $branch has a body or trailer; Check step 6 allows a subject only")
-    sentinel=$("$HOOKS_DIR/scripts/review-branch.sh" "$wt" --dry-run 2>/dev/null | sed -n 's/^sentinel=//p' || true)
+    sentinel=$("$(dirname "${BASH_SOURCE[0]}")/review-branch.sh" "$wt" --dry-run 2>/dev/null | sed -n 's/^sentinel=//p' || true)
     [[ -n "$sentinel" && -f "$sentinel" ]] ||
       failed+=("no passing claude-review for this diff; Ship step 4 loops until VERDICT: PASS")
     body_written ||

@@ -15,7 +15,7 @@
 # Stop-hook input has no context data, so statusline-command.sh writes the
 # used % to $CTX_STATE_DIR/ctx-<session_id> on every render; this reads it.
 # Kill switch: ~/.claude/hooks/.no-ctx-handoff-nudge
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq

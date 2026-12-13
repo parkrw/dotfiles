@@ -4,10 +4,10 @@
 # first `# H1` heading (e.g. task-7b-order-vdc-end-to-end.md).
 #
 # Wired as a Stop hook. Only touches plan files modified AFTER the marker
-# file was created at install time, so the pre-existing baworklog is left
+# file was created at install time, so plans that predate it are left
 # alone ("going forward" only). Idempotent: a file already matching its
 # heading slug is skipped.
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 check_disabled
 
 PLANS_DIR="$HOME/.claude/plans"
