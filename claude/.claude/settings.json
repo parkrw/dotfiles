@@ -2,7 +2,8 @@
   "cleanupPeriodDays": 90,
   "syncClaudeAiSkills": false,
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-4-6[1m]"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-4-6[1m]",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
   },
   "attribution": {
     "commit": "",
