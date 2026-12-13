@@ -85,6 +85,11 @@
             "type": "command",
             "command": "~/.claude/hooks/scripts/ftl-stop-gate.sh",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
           }
         ]
       }
@@ -96,6 +101,11 @@
           {
             "type": "command",
             "command": "afplay /System/Library/Sounds/bottle.aiff"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
           }
         ]
       }
@@ -160,6 +170,11 @@
             "type": "command",
             "command": "~/.claude/hooks/scripts/tool-cadence-reminder.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
           }
         ]
       },
@@ -197,6 +212,11 @@
             "type": "command",
             "command": "~/.claude/hooks/scripts/ftl-every-prompt.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
           }
         ]
       }
@@ -208,6 +228,42 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/scripts/ftl-mode.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/scripts/tmux-claude-state.py",
             "timeout": 5
           }
         ]
