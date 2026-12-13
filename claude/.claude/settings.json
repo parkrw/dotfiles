@@ -26,7 +26,9 @@
       "Bash(git:*)",
       "Bash(rm:*)",
       "Bash(ssh core.ckdev.io:*)",
-      "Bash(ssh hbops.mgmt.infra.ckdev.io:*)"
+      "Bash(ssh hbops.mgmt.infra.ckdev.io:*)",
+      "Skill(newchat)",
+      "Bash(tmux run-shell -b \"sleep 3; tmux kill-pane -t $TMUX_PANE\")"
     ],
     "deny": [
       "mcp__clickup",
@@ -318,6 +320,10 @@
   "agentPushNotifEnabled": true,
   "useAutoModeDuringPlan": true,
   "autoMode": {
+    "allow": [
+      "$defaults",
+      "Context hand-off: when the ctx-handoff Stop hook asks for it, running /newchat --spawn --replace, including its tmux kill-pane of this session's own pane after the successor pane is confirmed alive"
+    ],
     "environment": [
       "### Org-wide",
       "**Organization**: CloudKey-io (github.com/CloudKey-io) — scoped to this repo's remote",
