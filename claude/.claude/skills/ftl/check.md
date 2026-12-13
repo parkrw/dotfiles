@@ -56,7 +56,7 @@ A doc line this diff adds states the rule, not the list of callers or cases that
 
 Never edit `CHANGELOG.md`. The entry is one new fragment file in `changelog.d/`, named and shaped the way `changelog.d/README.md` says; its line follows the shape measured in Orient step 3: prefix, scope, issue reference. The line says what the reader can now do or rely on. A scope that is not in the count needs a reason.
 
-A repo with `CHANGELOG.md` and no fragment tooling gets it set up first, as its own commit ahead of the change, the way CloudKey core does it (`~/Developments/work/ck/programmin/core`: `changelog.d/README.md`, `scripts/changelog/`, the `changelog*` scripts in `package.json`, the CI job in `.github/workflows/ci.yml`): a README spec, an assemble script that folds the fragments into a dated section at release and deletes them, a guard that fails a PR whose `CHANGELOG.md` differs from what assemble writes, and tests for both, in the repo's own language and runner with no new dependency. The hand-off names that commit so the lead can split it out.
+A repo with `CHANGELOG.md` and no fragment tooling gets it set up first, as its own commit ahead of the change: a README spec, an assemble script that folds the fragments into a dated section at release and deletes them, a guard that fails a PR whose `CHANGELOG.md` differs from what assemble writes, and tests for both, in the repo's own language and runner with no new dependency. The hand-off names that commit so the lead can split it out.
 
 ## 6. Commit subject
 

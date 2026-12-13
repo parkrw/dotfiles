@@ -1,6 +1,6 @@
 ---
 name: review-insights
-description: The claude-review ledger as one HTML artifact — verdicts, spend, rounds per branch, findings by area and cause, what is still listed, hotspots, and every finding searchable — led by 3-5 recommendations written from that evidence on what to change so the findings stop recurring. Republishes to the same artifact each run. e.g. /review-insights, /review-insights --since 2026-10-01, /review-insights --repo ~/Developments/work/ck/programmin/core, /review-insights --lead 'Lead Name' --since 2026-12-01.
+description: The claude-review ledger as one HTML artifact — verdicts, spend, rounds per branch, findings by area and cause, what is still listed, hotspots, and every finding searchable — led by 3-5 recommendations written from that evidence on what to change so the findings stop recurring. Republishes to the same artifact each run. e.g. /review-insights, /review-insights --since 2026-10-01, /review-insights --repo ~/src/app, /review-insights --lead 'Lead Name' --since 2026-12-01.
 allowed-tools: Bash(claude-review-stats --categorize --yes:*), Bash(claude-review-stats --json:*), Bash(lead-overlap:*), Bash(node ${CLAUDE_SKILL_DIR}/render.mjs:*)
 ---
 

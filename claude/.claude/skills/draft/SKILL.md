@@ -1,6 +1,6 @@
 ---
 name: draft
-description: Turn a prompt into a tasklog plan in plan mode - rewrite the prompt into a spec, settle every open question with the user, write the plan file with a section and a brief per row, then after approval import it with tasklog plan import, ready for /fan --plan <slug>. e.g. /draft "move billing off hostbill", /draft --plan <slug> (re-draft a plan's planned rows), /draft --help.
+description: Turn a prompt into a tasklog plan in plan mode - rewrite the prompt into a spec, settle every open question with the user, write the plan file with a section and a brief per row, then after approval import it with tasklog plan import, ready for /fan --plan <slug>. e.g. /draft "move billing to a new provider", /draft --plan <slug> (re-draft a plan's planned rows), /draft --help.
 ---
 
 ## Help

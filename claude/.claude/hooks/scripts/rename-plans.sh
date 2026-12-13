@@ -4,7 +4,7 @@
 # first `# H1` heading (e.g. task-7b-order-vdc-end-to-end.md).
 #
 # Wired as a Stop hook. Only touches plan files modified AFTER the marker
-# file was created at install time, so the pre-existing backlog is left
+# file was created at install time, so plans that predate it are left
 # alone ("going forward" only). Idempotent: a file already matching its
 # heading slug is skipped.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"

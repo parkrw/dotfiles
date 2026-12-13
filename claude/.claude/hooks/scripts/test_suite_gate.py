@@ -65,8 +65,8 @@ class Gate(unittest.TestCase):
     def test_scoped_runs_and_suite_runs_are_allowed(self):
         r, p, w = self.repo, self.plain, self.web
         self.check([
-            (r, "suite npm test"), (p, f"cd {r} && suite npm test"), (r, "npm test -w @cloudkey/web"),
-            (r, "npm run test --workspace=@cloudkey/web"), (r, "npm test -- apps/web/test/x.test.jsx"),
+            (r, "suite npm test"), (p, f"cd {r} && suite npm test"), (r, "npm test -w @acme/web"),
+            (r, "npm run test --workspace=@acme/web"), (r, "npm test -- apps/web/test/x.test.jsx"),
             (r, "npx vitest run apps/web/test/glance-row.test.jsx"), (w, "npm test"), (r, "cd apps/web && npm test"),
             (p, "npm test"), (r, "npm run test:coverage"), (r, "npm install"), (r, "echo npm test"),
         ], "defer")
