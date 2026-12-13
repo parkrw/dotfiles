@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Tests for suite: the machine-wide slot lock, exit codes, and the KNOWN/NEW
 # red summary. SUITE_DIR, SUITE_LOG_DIR and TASKLOG_DIR keep every lock, log
-# and DB in a temp dir.
+# and DB in a temp dir; TASKLOG_CONFIG is the tracked logs.json.
 #
 #   python3 scripts/.local/bin/test_suite.py
 import os
@@ -42,7 +42,8 @@ class Case(unittest.TestCase):
         self.locks = os.path.join(self.dir, "locks")
         self.logs = os.path.join(self.dir, "logs")
         self.env = dict(os.environ, SUITE_DIR=self.locks, SUITE_LOG_DIR=self.logs,
-                        TASKLOG_DIR=os.path.join(self.dir, "db"), SUITE_SLOTS="1")
+                        TASKLOG_DIR=os.path.join(self.dir, "db"), SUITE_SLOTS="1",
+                        TASKLOG_CONFIG=os.path.join(BIN, "..", "..", ".config", "tasklog", "logs.json"))
         self.slot = os.path.join(self.locks, "slot-0")
 
     def start(self, *argv, cwd=None, env=None, **kw):

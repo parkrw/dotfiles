@@ -1,0 +1,5 @@
+{
+  "ck": ["github.com/CloudKey-io/*"],
+  "van": ["github.com/parkrw/vanillin"],
+  "dot": ["github.com/parkrw/dotfiles"]
+}
