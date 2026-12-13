@@ -276,13 +276,15 @@ A video that already exists gets sound written to it:
 
 ## Versions
 
-A new version never overwrites a file of an earlier one, the current one included: not its page, its score, its stills, or anything in its `out/`.
+A video's versions are numbered directories under one parent, `demo/v1` then `demo/v2`. A new version never overwrites a file of an earlier one, the current one included: not its page, its score, its stills, or anything in its `out/`.
 
-- Before the first edit, copy the video's directory to a sibling, `cp -R demo demo-v2`, and work only in the copy. Every command writes under the directory it is given, so `audio`, `sheet`, `strip` and `render` then land in the copy's own `out/`.
+- Before the first edit, copy the latest version's sources to the next number, `rsync -a --exclude out --exclude '*.mp4' --exclude .git demo/v1/ demo/v2/`, and work only in the copy. Renders and sound stay in the version that made them. Every command writes under the directory it is given, so `audio`, `sheet`, `strip` and `render` then land in the copy's own `out/`.
+- Keep every video file a version produces in its `out/`, whatever its name.
+- Version control, where the video has it, is one repository at the parent.
 - `audio` rewrites `out/audio.wav`, `sheet` `out/sheet.png` and `render` `out/demo.mp4` without asking. To measure or look at an earlier version, give `--out` a path outside its directory.
 - An earlier version's directory stays byte for byte as it was until the human says to delete it: its mp4 is the one they approved.
 - Start a revision from the last version the human did not turn down, and change only the parts they named. Then print `audio` for both versions, the earlier one with `--out` outside its directory: a section they did not name should read within a decibel of what it did.
-- When only the score changed, the picture is the earlier render's: `ffmpeg -i ../demo/out/demo.mp4 -i out/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest out/demo.mp4` takes seconds where `render` takes minutes.
+- When only the score changed, the picture is the earlier render's: `ffmpeg -i ../v1/out/demo.mp4 -i out/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest out/demo.mp4` takes seconds where `render` takes minutes.
 
 ## Tests
 
