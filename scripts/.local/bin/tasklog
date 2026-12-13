@@ -10,6 +10,7 @@
 #
 #   plan add <slug> --path PLAN.md [--title T]
 #   plan set <slug> [--path PLAN.md] [--title T]
+#   plan import <slug> --path PLAN.md [--title T] [--check]
 #   plan list [open|all|done] [--path]
 #   plan rm <slug>
 #   state <plan> <code> <state> [--ref HEADING --pr N --head sha --branch B --worktree W
@@ -66,6 +67,15 @@
 # deletes a plan with its rows, events and decisions, and refuses while it
 # has an open row: close each as merged or dropped first. plan list and show
 # print the plan file's path only with --path.
+#
+# plan import writes a whole plan from its file, the shape /draft has plan
+# mode write: a # title; ## Rows with a ### <code> <slug> heading per row,
+# each with est:, owns: and deps: lines; ## Briefs with a ### <code> brief
+# heading per row, holding a Done when line; ## Decisions, bullets. It checks
+# the whole file first and refuses, writing nothing, on any gap or on a row
+# already past planned, then writes the plan, each changed row's brief and
+# row, and each new decision in one transaction. Re-importing an unchanged
+# file writes nothing; --check prints what it would write.
 #
 # A text argument of "-" is read from stdin, so text never passes through the
 # shell, where quotes break it and the write gate reads it as a command.
@@ -429,6 +439,8 @@ def cmd_plan(db, ctx, argv):
         db.execute("UPDATE plans SET path = coalesce(?, path), title = coalesce(?, title) WHERE id = ?",
                    (a.path and plan_file(ctx, a.path), a.title, plan["id"]))
         return ""
+    if sub == "import":
+        return plan_import(db, ctx, rest)
     if sub == "list":
         a = args(rest, flags=("path",), hi=1)
         which = a.positionals[0] or "open"
@@ -452,7 +464,188 @@ def cmd_plan(db, ctx, argv):
                 db.execute(f"DELETE FROM {t} WHERE plan = ?", (plan["id"],))
             db.execute("DELETE FROM plans WHERE id = ?", (plan["id"],))
         return f"plan {slug} removed\n"
-    raise Usage("plan add <slug> --path P | plan set <slug> | plan list [open|all|done] | plan rm <slug>")
+    raise Usage("plan add <slug> --path P | plan set <slug> | plan import <slug> --path P | plan list [open|all|done] | "
+                "plan rm <slug>")
+
+
+DRAFT_FIELD = re.compile(r"^\s*[-*]?\s*(est|owns|deps):\s*(.*?)\s*$", re.I)
+DONE_WHEN = re.compile(r"(?im)^\s*(?:[-*]\s*)?\**done when\b")
+ROW_HEADING = re.compile(r"^([A-Za-z]+\d+)\s+\S")
+BRIEF_HEADING = re.compile(r"^([A-Za-z]+\d+)\s+brief$", re.I)
+NO_DEPS = ("", "-", "none")
+
+
+def unfenced(lines):
+    fence = None
+    for line in lines:
+        m = FENCE.match(line)
+        if m:
+            fence = None if fence == m.group(1) else (fence or m.group(1))
+        elif not fence:
+            yield line
+
+
+# The lines under the level-2 heading named name, case-insensitively, as a
+# (start, end) range; None when there is not exactly one.
+def part(lines, hs, name):
+    found = [h for h in hs if h[1] == 2 and h[2].strip().lower() == name]
+    if len(found) != 1:
+        return None
+    start = found[0][0]
+    return start, next((i for i, lv, _ in hs if i > start and lv <= 2), len(lines))
+
+
+def under(lines, hs, at, level):
+    return lines[at + 1:next((i for i, lv, _ in hs if i > at and lv <= level), len(lines))]
+
+
+# A plan file as plan mode writes it for import: rows are the ### headings
+# under ## Rows, each with est, owns and deps lines; briefs the ### <code>
+# brief headings under ## Briefs; decisions the bullets under ## Decisions.
+def read_draft(lines):
+    hs, problems = headings(lines), []
+    title = next((t for _, lv, t in hs if lv == 1), None)
+    if not title:
+        problems.append("no # title heading")
+    rows, briefs, decisions = {}, {}, []
+    span = part(lines, hs, "rows")
+    if span is None:
+        problems.append("no single ## Rows section")
+    for i, lv, text in hs:
+        if span is None or not span[0] < i < span[1] or lv != 3:
+            continue
+        m = ROW_HEADING.match(text)
+        if not m:
+            problems.append(f"row heading {text!r} does not start with a code such as T1")
+        elif m.group(1) in rows:
+            problems.append(f"{m.group(1)} has two row headings")
+        else:
+            f = {"ref": text.strip()}
+            for line in unfenced(under(lines, hs, i, 3)):
+                fm = DRAFT_FIELD.match(line)
+                if fm:
+                    f[fm.group(1).lower()] = " ".join(fm.group(2).split())
+            rows[m.group(1)] = f
+    span = part(lines, hs, "briefs")
+    for i, lv, text in hs:
+        m = BRIEF_HEADING.match(text.strip())
+        if span and span[0] < i < span[1] and lv == 3 and m:
+            briefs[m.group(1)] = "\n".join(under(lines, hs, i, 3)).strip()
+    span = part(lines, hs, "decisions")
+    for line in unfenced(lines[span[0] + 1:span[1]] if span else []):
+        m = re.match(r"^[-*]\s+(\S.*)$", line)
+        if m:
+            decisions.append(m.group(1).strip())
+        elif decisions and re.match(r"^\s+\S", line):
+            decisions[-1] += " " + line.strip()
+    return title, rows, briefs, decisions, problems
+
+
+def plan_import(db, ctx, rest):
+    a = args(rest, options=("path", "title"), flags=("check",), lo=1)
+    slug = a.positionals[0]
+    if a.path is None:
+        raise Usage("plan import needs --path: the plan file to read rows from")
+    path = plan_file(ctx, a.path)
+    lines = read_plan(path)
+    if a.check:
+        return import_rows(db, ctx, slug, path, lines, a)
+    with transaction(db):
+        return import_rows(db, ctx, slug, path, lines, a)
+
+
+# Validates the whole file before the first write, so a refused import
+# writes nothing; a write runs inside the caller's transaction.
+def import_rows(db, ctx, slug, path, lines, a):
+    title, rows, briefs, decisions, problems = read_draft(lines)
+    plan = db.execute("SELECT * FROM plans WHERE repo = ? AND slug = ?", (ctx["repo"], slug)).fetchone()
+    old = {}
+    if plan is not None:
+        if plan["path"] != path:
+            problems.append(f"plan {slug} is on {plan['path']}; plan set {slug} --path P first, or pick another slug")
+        old = {r["code"]: r for r in db.execute("SELECT * FROM prs WHERE plan = ?", (plan["id"],))}
+    if not rows and not any(p.startswith("no single ## Rows") for p in problems):
+        problems.append("## Rows has no ### <code> <slug> heading")
+    for code, f in rows.items():
+        if f.get("est") not in ESTS:
+            problems.append(f"{code}: est must be one of {'|'.join(ESTS)}, not {f.get('est')!r}")
+        if f.get("owns", "").lower() in NO_DEPS:
+            problems.append(f"{code}: owns must name the globs it writes")
+        f["deps"] = [] if f.get("deps", "").lower() in NO_DEPS else f["deps"].split()
+        for d in f["deps"]:
+            if d == code or (d not in rows and d not in old):
+                problems.append(f"{code}: deps names {d}, {'itself' if d == code else 'no row of this plan'}")
+        if len(ref_matches(lines, f["ref"])) != 1:
+            problems.append(f"{code}: heading {f['ref']!r} must match exactly one heading")
+        if not briefs.get(code):
+            problems.append(f"{code}: no ### {code} brief under ## Briefs")
+        elif not DONE_WHEN.search(briefs[code]):
+            problems.append(f"{code}: its brief has no Done when line")
+        if code in old and old[code]["state"] != "planned":
+            problems.append(f"{code} is {old[code]['state']}; import writes only planned rows")
+    problems += [f"{c}: a brief with no row under ## Rows" for c in briefs if c not in rows]
+    cycle = dep_cycle({c: [d for d in f["deps"] if d in rows] for c, f in rows.items()})
+    if cycle:
+        problems.append("deps cycle: " + " -> ".join(cycle))
+    if problems:
+        raise Usage(f"plan import {slug} refused, nothing written:\n  " + "\n  ".join(problems))
+    out = []
+    for code, f in rows.items():
+        r = old.get(code)
+        brief = None if r is None else db.execute(
+            "SELECT text FROM events WHERE plan = ? AND code = ? AND kind = 'brief' ORDER BY ts DESC, id DESC LIMIT 1",
+            (plan["id"], code)).fetchone()
+        same = r is not None and brief is not None and brief["text"] == briefs[code] and \
+            (r["ref"], r["est"], r["owns"], r["deps"]) == (f["ref"], f["est"], f["owns"], " ".join(f["deps"]) or None)
+        out.append({"code": code, "action": "new" if r is None else "same" if same else "update",
+                    "est": f["est"], "owns": f["owns"], "deps": " ".join(f["deps"])})
+    known = set() if plan is None else {d["text"] for d in db.execute(
+        "SELECT text FROM decisions WHERE plan = ?", (plan["id"],))}
+    fresh = [d for d in dict.fromkeys(decisions) if d not in known]
+    head = f"{'would import' if a.check else 'imported'} plan {slug}{' (new)' if plan is None else ''}: " \
+           f"{len(rows)} rows, {len(fresh)} new decisions\n"
+    if a.check:
+        return head + table(out, ["code", "action", "est", "owns", "deps"])
+    ts = now()
+    if plan is None:
+        db.execute("INSERT INTO plans (repo, slug, path, title, created) VALUES (?, ?, ?, ?, ?)",
+                   (ctx["repo"], slug, path, a.title or title, ts))
+        plan = plan_row(db, ctx["repo"], slug)
+    elif a.title:
+        db.execute("UPDATE plans SET title = ? WHERE id = ?", (a.title, plan["id"]))
+    for o in out:
+        if o["action"] == "same":
+            continue
+        code, f = o["code"], rows[o["code"]]
+        db.execute("INSERT INTO events (ts, plan, code, kind, text, session) VALUES (?, ?, ?, 'brief', ?, ?)",
+                   (ts, plan["id"], code, briefs[code], ctx["session"]))
+        fields = dict.fromkeys(("branch", "worktree", "pr", "head", "subject", "issue", "model", "effort"))
+        fields.update(ref=f["ref"], est=f["est"], owns=f["owns"], deps=" ".join(f["deps"]) or None)
+        put_row(db, ctx, plan, code, "planned", fields, argparse.Namespace(est=f["est"], model=None, effort=None), ts)
+        if not f["deps"]:
+            db.execute("UPDATE prs SET deps = NULL WHERE plan = ? AND code = ?", (plan["id"], code))
+    for d in fresh:
+        db.execute("INSERT INTO decisions (plan, ts, text) VALUES (?, ?, ?)", (plan["id"], ts, d))
+    return head + table(out, ["code", "action", "est", "owns", "deps"])
+
+
+def dep_cycle(graph):
+    state = {}
+
+    def visit(c, path):
+        if state.get(c) == "done":
+            return None
+        if state.get(c) == "on":
+            return path[path.index(c):] + [c]
+        state[c] = "on"
+        for d in graph[c]:
+            found = visit(d, path + [c])
+            if found:
+                return found
+        state[c] = "done"
+        return None
+
+    return next((cyc for cyc in (visit(c, []) for c in graph) if cyc), None)
 
 
 def cmd_state(db, ctx, argv):
@@ -481,32 +674,37 @@ def cmd_state(db, ctx, argv):
               "owns": a.owns and " ".join(a.owns.split()), "deps": a.deps and " ".join(a.deps.split()),
               "model": None, "effort": None}
     with transaction(db):
-        old = db.execute("SELECT est, model, effort, ref FROM prs WHERE plan = ? AND code = ?",
-                         (plan["id"], code)).fetchone()
-        if old is None or state in OPEN_STATES:
-            refuse_unplanned(db, plan, code, fields["ref"] or (old and old["ref"]), state, old is None)
-        fields["model"], fields["effort"] = pick_run(old, a)
-        # An option left out keeps the row's earlier value.
-        db.execute(
-            """INSERT INTO prs (plan, code, ref, branch, worktree, pr, state, head, subject, issue, est, owns, deps,
-                                model, effort, updated)
-               VALUES (:plan, :code, :ref, :branch, :worktree, :pr, :state, :head, :subject, :issue, :est, :owns,
-                       :deps, :model, :effort, :ts)
-               ON CONFLICT (plan, code) DO UPDATE SET
-                 ref = coalesce(:ref, ref), branch = coalesce(:branch, branch), worktree = coalesce(:worktree, worktree),
-                 pr = coalesce(:pr, pr), state = :state, head = coalesce(:head, head),
-                 subject = coalesce(:subject, subject), issue = coalesce(:issue, issue),
-                 est = coalesce(:est, est), owns = coalesce(:owns, owns), deps = coalesce(:deps, deps),
-                 model = :model, effort = :effort, updated = :ts""",
-            dict(fields, plan=plan["id"], code=code, state=state, ts=ts))
-        detail = [f"{k}={v}" for k, v in fields.items() if v is not None]
-        db.execute("INSERT INTO events (ts, plan, code, kind, text, session) VALUES (?, ?, ?, 'state', ?, ?)",
-                   (ts, plan["id"], code, " ".join([state] + detail), ctx["session"]))
-        row = db.execute("SELECT * FROM prs WHERE plan = ? AND code = ?", (plan["id"], code)).fetchone()
+        row = put_row(db, ctx, plan, code, state, fields, a, ts)
     missing = [k for k in FAN_FIELDS if row[k] is None]
     if missing and state not in ("merged", "dropped"):
         sys.stderr.write(f"not fan-ready: {slug} {code} lacks {' '.join('--' + k for k in missing)}\n")
     return f"{slug} {code}: {state}\n"
+
+
+# The row write and its state event, inside the caller's transaction.
+def put_row(db, ctx, plan, code, state, fields, a, ts):
+    old = db.execute("SELECT est, model, effort, ref FROM prs WHERE plan = ? AND code = ?",
+                     (plan["id"], code)).fetchone()
+    if old is None or state in OPEN_STATES:
+        refuse_unplanned(db, plan, code, fields["ref"] or (old and old["ref"]), state, old is None)
+    fields["model"], fields["effort"] = pick_run(old, a)
+    # An option left out keeps the row's earlier value.
+    db.execute(
+        """INSERT INTO prs (plan, code, ref, branch, worktree, pr, state, head, subject, issue, est, owns, deps,
+                            model, effort, updated)
+           VALUES (:plan, :code, :ref, :branch, :worktree, :pr, :state, :head, :subject, :issue, :est, :owns,
+                   :deps, :model, :effort, :ts)
+           ON CONFLICT (plan, code) DO UPDATE SET
+             ref = coalesce(:ref, ref), branch = coalesce(:branch, branch), worktree = coalesce(:worktree, worktree),
+             pr = coalesce(:pr, pr), state = :state, head = coalesce(:head, head),
+             subject = coalesce(:subject, subject), issue = coalesce(:issue, issue),
+             est = coalesce(:est, est), owns = coalesce(:owns, owns), deps = coalesce(:deps, deps),
+             model = :model, effort = :effort, updated = :ts""",
+        dict(fields, plan=plan["id"], code=code, state=state, ts=ts))
+    detail = [f"{k}={v}" for k, v in fields.items() if v is not None]
+    db.execute("INSERT INTO events (ts, plan, code, kind, text, session) VALUES (?, ?, ?, 'state', ?, ?)",
+               (ts, plan["id"], code, " ".join([state] + detail), ctx["session"]))
+    return db.execute("SELECT * FROM prs WHERE plan = ? AND code = ?", (plan["id"], code)).fetchone()
 
 
 # A row is planned before it exists or works: its plan has a file, it names
@@ -790,7 +988,8 @@ def main():
         name = resolve_name(invoked, origin)
         file = os.path.join(os.environ.get("TASKLOG_DIR") or os.path.expanduser("~/.local/state/claude/tasks"),
                             NAMES[name]["db"])
-        reads = (command,) in READS or (command, argv[0] if argv else None) in READS
+        reads = (command,) in READS or (command, argv[0] if argv else None) in READS or \
+            (command, argv[0] if argv else None) == ("plan", "import") and "--check" in argv
         db = open_reader(file) if reads else open_writer(file)
         ctx = {"cwd": cwd, "repo": origin.lower(), "session": os.environ.get("CLAUDE_CODE_SESSION_ID") or None}
         try:
