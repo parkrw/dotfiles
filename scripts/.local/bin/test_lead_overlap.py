@@ -81,6 +81,13 @@ class Case(unittest.TestCase):
         self.assertRegex(out[3], r"^    from [0-9a-f]+ \d{4}-\d\d-\d\d pat: routes and their test \(1\)$")
         self.assertIn("src=0 test=0 doc=2 | lead: docs only", out[4])
 
+    def test_without_me_the_lines_are_those_of_gits_user_name_printed_as_written(self):
+        subprocess.run(["git", "-C", self.repo, "config", "user.name", "Pat Worker"], check=True)
+        self.commit("Lee Lead", "lead: one source line", {"src/routes.js": "ONE\ntwo\nthree\nfour\nfive\n"})
+        p = subprocess.run([OVERLAP, "-C", self.repo, "--ref", "main", "--lead", "lee lead"], capture_output=True,
+                           text=True)
+        self.assertIn("1 rewrote lines of Pat Worker (1 of 1 lines)", p.stdout.splitlines()[0])
+
     def test_a_missing_ref_fails_and_says_so(self):
         p = subprocess.run([OVERLAP, "-C", self.repo, "--lead", "lee"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 1)
