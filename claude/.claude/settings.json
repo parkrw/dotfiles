@@ -26,8 +26,6 @@
       "Bash(tmux send-keys:*)",
       "Bash(git:*)",
       "Bash(rm:*)",
-      "Bash(ssh core.example.com:*)",
-      "Bash(ssh ops.example.com:*)",
       "Skill(newchat)",
       "Bash(tmux run-shell -b \"sleep 3; tmux kill-pane -t $TMUX_PANE\")"
     ],
@@ -58,7 +56,6 @@
     ],
     "defaultMode": "auto",
     "additionalDirectories": [
-      "~/Developments/work/acme",
       "~/Developments/progrums",
       "~/Developments/worktrees"
     ]
@@ -324,32 +321,6 @@
     "allow": [
       "$defaults",
       "Context hand-off: when the ctx-handoff Stop hook asks for it, running /newchat --spawn --replace, including its tmux kill-pane of this session's own pane after the successor pane is confirmed alive"
-    ],
-    "environment": [
-      "### Org-wide",
-      "**Organization**: Acme-io (github.com/Acme-io) — scoped to this repo's remote",
-      "**Cloud provider(s)**: None configured",
-      "**Repository visibility**: private (Acme-io/core, confirmed via gh)",
-      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
-      "**Secrets management**: None configured",
-      "**Default / protected branches**: main (default); rulesets on `main` are disabled and no classic protected branches are listed — treat `main` as unprotected but still never commit to it directly per repo git-safety rules",
-      "**CI/CD deploy targets**: None configured",
-      "**Network posture**: None configured",
-      "**Source control**: The trusted repo (Acme-io/core) and its origin remote only (no additional orgs configured)",
-      "**Trusted internal domains**: None configured",
-      "**Trusted cloud buckets**: None configured",
-      "**Key internal services**: None configured",
-      "**Internal package registry**: None configured",
-      "**Sensitive data locations & audiences**: any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar; note repo-flagged candidates `.env`/`.env.*` (gitignored), `.envrc`, `apps/api/test/secret-store.test.js`",
-      "**Data retention / declassification**: None configured",
-      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment (hyphen/underscore/dot-delimited)",
-      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic (k8s namespaces seen in transcripts: apps, ops, zerto — none carry a prod/production segment)",
-      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
-      "### User-specific",
-      "**Primary use of Claude Code**: software development",
-      "**Trusted repo**: Acme-io/core (this checkout and its origin remote), private — confidential material (non-secret) is fine to commit here; secrets and personal/regulated data are never cleared into it by visibility alone",
-      "**Org-specific CLIs**: None configured",
-      "**routine under Acme-io/core prefix**: every git command and `rm` runs without a prompt, subject to the write gate. It asks for `git rm`, what discards uncommitted work (`restore`, a forced `switch`/`worktree remove`, `stash drop|clear`), `reflog expire`, `update-ref`, `gc --prune`, `filter-branch`, `config` and `remote` writes, `--no-verify`, a switch that carries a dirty tree, and an `rm` or write into `.git`, the Claude hooks or settings, `~/.config/git` or a gate marker. It denies bulk staging (`git add -A`/`-u` or a whole-tree pathspec like `.`, `./`, `:/`, `*`; `git commit -a` in any flag cluster or with such a pathspec), a commit on main/master, `reset --hard`, `clean -f` and `rm -rf`. Read-only `gh` commands (view, list, diff, checks, status, watch, search, a GET or graphql query via `gh api`) run without a prompt, inside `$(…)` too. `git push` of a feature branch and `gh` writes run without a prompt; a `gh` write that deletes, archives, transfers, publishes, approves or touches repo settings, access, secrets or credentials asks; gh pr merge, a push to main/master or the default branch, a force-push and a tag push are permanently denied; `git pull`, `git tag` and a merge or rebase onto `origin/…` are local and run without a prompt unless the repo opts out with `.claude-merge-off`"
     ]
   },
   "voiceEnabled": true
