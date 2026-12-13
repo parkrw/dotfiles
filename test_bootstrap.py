@@ -337,6 +337,15 @@ class StowTest(Case):
                 self.assertEqual(lines, [])
         self.assertEqual(self.stow_calls(), [])
 
+    def test_help_first_prints_usage_to_stdout_and_exits_0(self):
+        for flag in ["-h", "--help"]:
+            with self.subTest(flag=flag):
+                code, lines, err = self.run_cli(flag)
+                self.assertEqual(code, 0)
+                self.assertTrue(lines[0].startswith("usage: bootstrap --check"), lines)
+                self.assertEqual(err, "")
+        self.assertEqual(self.stow_calls(), [])
+
     def test_no_arguments_exits_2_with_usage(self):
         code, lines, err = self.run_cli()
         self.assertEqual(code, 2)
