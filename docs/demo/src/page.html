@@ -96,9 +96,6 @@ body{background:#000}
 
 /* cut 7: pr-wait */
 .badge{position:absolute;right:70px;top:250px;padding:26px 54px;border-radius:999px;background:var(--grn);color:#06240f;font:800 92px var(--sans);letter-spacing:-.02em;box-shadow:0 0 120px rgba(63,185,80,.55);animation:slam .4s cubic-bezier(.2,.8,.2,1) var(--d) both}
-.pend{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--acc);vertical-align:.08em;margin-right:.5em;animation:pulse 0.46875s ease-in-out 0s 8 alternate both}
-@keyframes pulse{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1.1)}}
-.pass{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--grn);vertical-align:.08em;margin-right:.5em}
 
 /* cut 8: merge */
 .merge{position:relative;display:block;width:1540px;white-space:pre-wrap;word-break:break-all;font-size:36px;line-height:1.4;padding:14px 18px;margin-left:-18px;border-radius:10px}
@@ -187,16 +184,16 @@ body{background:#000}
 
 <section class="cut" data-cut="6" data-duration="8.4375">
  <div class="cam">
-  <div class="win shake" style="top:100px;height:830px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T2 — tasklog-plugin</span></div>
-   <div class="body"><span class="pr">❯ </span><span class="dimt">/ftl --row tasklog-plugin-and-docs T2 --ship</span>
+  <div class="win shake" style="top:100px;height:830px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T3 — settings-work-entries</span></div>
+   <div class="body" style="font-size:30px"><span class="pr">❯ </span><span class="dimt">/ftl --row tasklog-plugin-and-docs T3 --ship</span>
 
 <span class="tool"><span class="tk">⏺</span> Bash(git push origin main)</span>
 <div class="deny"><span class="who">bash-write-gate: deny</span>
 pushing main/master or the default branch is human-only (merge deploys dev).</div>
 
-<span class="fade" style="--d:3.75s"><span class="tool"><span class="tk">⏺</span> Bash(git push -u origin tasklog-plugin)</span></span>
-<span class="fade" style="--d:4.21875s"><span class="dimt">  ⎿  </span><span class="ok">branch 'tasklog-plugin' set up to track 'origin/tasklog-plugin'.</span></span>
-<span class="fade" style="--d:5.625s"><span class="tool"><span class="tk">⏺</span> Bash(pr-wait https://github.com/parkrw/dotfiles/pull/49)</span></span></div>
+<span class="fade" style="--d:3.75s"><span class="tool"><span class="tk">⏺</span> Bash(git push -u origin settings-work-entries)</span></span>
+<span class="fade" style="--d:4.21875s"><span class="dimt">  ⎿  </span><span class="ok">branch 'settings-work-entries' set up to track 'origin/settings-work-entries'.</span></span>
+<span class="fade" style="--d:5.625s"><span class="tool"><span class="tk">⏺</span> Bash(pr-wait https://github.com/parkrw/dotfiles/pull/46)</span></span></div>
    <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
    <div class="redglow"></div>
   </div>
@@ -206,15 +203,14 @@ pushing main/master or the default branch is human-only (merge deploys dev).</di
 
 <section class="cut" data-cut="7" data-duration="4.6875">
  <div class="cam">
-  <div class="win" style="top:230px;height:560px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T2 — tasklog-plugin</span></div>
-   <div class="body" style="font-size:31px"><span class="pr">$ </span>pr-wait https://github.com/parkrw/dotfiles/pull/49
-<span class="fade" style="--d:0.23438s"><i class="pend"></i>pr-wait: 4be1a0c93f27 1 pending</span>
-<span class="fade" style="--d:0.9375s"><i class="pass"></i>pr-wait: 4be1a0c93f27 1 pass</span>
-<span class="fade ok" style="--d:1.40625s">pr-wait: ready https://github.com/parkrw/dotfiles/pull/49</span></div>
-   <div class="badge" style="--d:1.64063s"><i class="halo"></i>ready</div>
+  <div class="win" style="top:230px;height:560px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T3 — settings-work-entries</span></div>
+   <div class="body" style="font-size:31px"><span class="pr">$ </span>pr-wait https://github.com/parkrw/dotfiles/pull/46
+<span class="fade" style="--d:0.23438s">pr-wait: 8d0f55bd5fc6 no checks</span>
+<span class="fade ok" style="--d:0.9375s">pr-wait: ready https://github.com/parkrw/dotfiles/pull/46</span></div>
+   <div class="badge" style="--d:1.17188s"><i class="halo"></i>ready</div>
    <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
   </div>
-  <div class="cap rise" style="--d:.2s"><span>PR, CI green</span></div>
+  <div class="cap rise" style="--d:.2s"><span>a green PR</span></div>
  </div>
  <div class="prog" style="--len:4.6875s;--p0:0.65909;--p1:0.77273"></div>
 </section>
@@ -222,11 +218,11 @@ pushing main/master or the default branch is human-only (merge deploys dev).</di
 <section class="cut" data-cut="8" data-duration="6.5625">
  <div class="cam">
   <div class="win" style="top:220px;height:580px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">claude — head</span></div>
-   <div class="body"><span class="fade" style="--d:0s">https://github.com/parkrw/dotfiles/pull/49</span>
+   <div class="body"><span class="fade" style="--d:0s">https://github.com/parkrw/dotfiles/pull/46</span>
 <span class="fade ok" style="--d:0.23438s">ready</span>
 <span class="fade" style="--d:0.46875s">Your calls: none</span>
 
-<span class="merge rise" style="--d:0.70313s"><span class="sel" style="--d:1.875s"></span><span style="position:relative">gh pr merge https://github.com/parkrw/dotfiles/pull/49 --squash --match-head-commit 4be1a0c93f27e1d05c8b9a3f6d27c410b85e9a12</span><span class="copied" style="--d:2.8125s">copied</span></span></div>
+<span class="merge rise" style="--d:0.70313s"><span class="sel" style="--d:1.875s"></span><span style="position:relative">gh pr merge https://github.com/parkrw/dotfiles/pull/46 --squash --match-head-commit 8d0f55bd5fc67f99be90e38bc7b7ee658a289995</span><span class="copied" style="--d:2.8125s">copied</span></span></div>
    <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
   </div>
   <div class="cap rise" style="--d:.3s"><span>Claude never merges</span></div>
