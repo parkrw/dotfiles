@@ -8,7 +8,7 @@ The **only** package Stow deploys as a whole-directory symlink rather than foldi
 
 `karabiner.json` is **machine-written** — the app rewrites the whole file (sorted keys, 4-space indent) on any UI change, and `profiles[].devices` holds per-machine vendor/product IDs. Edit rules by patching the JSON with a script or through the UI, never by hand-formatting; expect churn in unrelated keys.
 
-Rules are duplicated by design: the durable source is `assets/complex_modifications/vim-nav-layers.json` (what the UI's "Add rule" browser reads), and the active copy lives in `profiles[0].complex_modifications.rules`. Change both, or the next reinstall silently drops the mapping. Order matters — Karabiner takes the **first** matching manipulator.
+Rules are duplicated by design: the durable source is `assets/complex_modifications/vim-nav-layers.json` (what the UI's "Add rule" browser reads), and the active copy lives in `profiles[0].complex_modifications.rules`. Change both, or the next reinstall silently drops the mapping. The asset lacks the Layer 2 media-key (`1`–`0`, `-`, `=`) and Claude-notification (`]`, `s`) rules, so a reinstall from it drops those. Order matters — Karabiner takes the **first** matching manipulator.
 
 Colemak is a macOS input source, not keyboard firmware, so Karabiner sees **physical** QWERTY key codes: write `h`/`j`/`k`/`l` to mean the keys that type Colemak `h`/`n`/`e`/`i`. This cuts both ways — `to` events are re-encoded by the layout too, so `to.key_code: "f"` types `t` under Colemak. **Never emit letter key codes**; use arrows, `home`/`end`, and other layout-independent codes so the mappings survive an input-source switch.
 
@@ -21,6 +21,8 @@ Selection variants come from `from.modifiers.optional: ["shift", "caps_lock"]` �
 **Editing `karabiner.json` does not apply it.** The app keeps the config in memory and does not reliably pick up external writes, so a hand-edit must be followed by `launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server`. Two traps if you skip it: you will be testing the previously loaded rules, and the app's next own write can clobber your edit from stale memory. The `console_user_server.log` records only connection chatter — never config loads — so it cannot confirm a reload either way; verify by pressing keys.
 
 Per-device `simple_modifications` are applied **before** `complex_modifications`, which is what makes the corner keys work: `caps_lock` --> `left_control` is why the `Layer 1` rules can match `mandatory: ["control"]`, and physical `left_control` --> `left_option` is why the physical ctrl key gets every Layer 2 mapping (and every left-option Raycast hotkey) for free, with no rule duplicated onto a second `from` key. Add a Layer 2 binding once, in the rules, and both trigger keys pick it up. The corollary is that a complex rule can no longer see a physical `left_control` at all — the disabled `Vim 1/11`..`11/11` layer toggles on tapping `left_control` and would not fire if re-enabled.
+
+Layer 3 uses `right_option` the same way, to open apps with `software_function.open_application`; right option with its eight keys types no accented character.
 
 Layer 2 uses `left_option` as a plain mandatory modifier. A held non-modifier key as the layer trigger (variable set on `to`, cleared by `to_after_key_up`, `to_if_alone` for the tap) was tried with `Tab` and rejected: the manipulator did not engage and the held key just auto-repeated.
 

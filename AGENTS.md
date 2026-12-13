@@ -13,7 +13,7 @@ New scripts are Python 3, standard library only, written to run on 3.9 (macOS's 
 
 ## Architecture: Stow package layout
 
-Each top-level directory (`nvim/`, `tmux/`, `zsh/`, `omz/`, `git/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`) is a **GNU Stow package** whose internal path mirrors where it lands under `$HOME`. For example `nvim/.config/nvim/init.lua` is deployed to `~/.config/nvim/init.lua`. `docs/` is documentation, not a package.
+Each top-level directory (`nvim/`, `tmux/`, `zsh/`, `omz/`, `git/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`) is a **GNU Stow package** whose internal path mirrors where it lands under `$HOME`. For example `nvim/.config/nvim/init.lua` is deployed to `~/.config/nvim/init.lua`. `docs/` is documentation, not a package. `bin/` holds a `gh` shim, installed by hand per its header, that blocks `gh` writes (`gh pr create` too) in Claude Code sessions.
 
 Deploy by symlinking a package into `$HOME` from the repo root:
 
@@ -50,21 +50,21 @@ Notable: custom keymaps use `s`-prefixed window commands and `t`-prefixed Telesc
 - `cht.sh` — vendored cheat.sh client; upstream, never hand-edit.
 - `tmux-cht.sh`, `tmux-seshs.sh`, `tmux-scrollback.sh` — tmux helpers: cheat.sh, directory sessions, scrollback in `nvim`.
 - `pr-wait` — waits until a PR can squash-merge or first goes red; `/ftl ship` runs it.
-- `claude-gate` — shows and flips the per-repo Claude permission toggles.
-- `claude-review` — runs `review-branch.sh` on the worktree's PR diff after showing the cost.
+- `claude-gate` — the per-repo Claude permission toggles.
+- `claude-review` — the cost-gated front end to `review-branch.sh`.
 - `claude-review-stats` — reports on `~/.claude/review-ledger/`; `review-insights` renders its `--json`.
-- `brief-outcomes` — compares review outcomes of tasklog rows with and without a brief.
-- `diff-uncovered` — lists changed lines no test ran, from istanbul coverage reports.
-- `wt-sweep` — removes worktrees and local branches whose PR merged.
+- `brief-outcomes` — review outcomes of tasklog rows, briefed or not.
+- `diff-uncovered` — changed lines no test ran, per istanbul reports.
+- `wt-sweep` — removes merged worktrees and branches.
 - `suite` — runs a full test suite in one of N machine-wide slots. Tests: `python3 scripts/.local/bin/test_suite.py`, `python3 claude/.claude/hooks/scripts/test_suite_gate.py`.
 - `tasklog` — a sqlite log of plans, rows, events, decisions and flakes per work context; `/fan`'s task table, adopting the repo's open plan by default. `cklog` and `vanlog` are tracked symlinks to it. DBs live in `${TASKLOG_DIR:-~/.local/state/claude/tasks}`. `help` or no arguments print usage before any repo check or DB open. `--ref` matches headings as whole words outside fenced code. `newchat` writes the `progress` events `brief` prints. `rename-plans.sh` carries a renamed plan file's path in every log. As core's `apps/api/src/db.js`: writes open a writer that sets WAL and migrates, reads a read-only reader that first migrates an older DB. Tests: `python3 scripts/.local/bin/test_tasklog.py`.
-- `reqd` — an untracked, gitignored symlink putting `~/Developments/work/ck/programmin/reqd` on PATH.
+- `reqd` — a gitignored symlink putting `~/Developments/progrums/reqd/reqd` on PATH.
 
-The Claude Code installer's `claude` symlink lands here: untracked, machine-specific, never committed.
+Installers writing to `~/.local/bin` land here, ignored and never committed: Claude Code's `claude` symlink and Postman CLI's `lib/`.
 
 ## Claude Code (`claude/.claude/`)
 
-`~/.claude/` is a real directory full of machine state, so Stow **folds**: only `CLAUDE.md`, `settings.json`, `keybindings.json`, `statusline-command.sh`, `extra-system-prompt.txt`, `rules/`, `skills/`, `hooks/README.md` and `hooks/scripts/` become symlinks. Everything else there (`projects/`, `sessions/`, `history.jsonl`, caches, `plugins/`, `review-ledger/`, `hooks/logs/`, `hooks/.rename-plans-since`) stays real and untracked. `settings.local.json` is machine-local and deliberately **not** stowed.
+`~/.claude/` is a real directory of machine state, so Stow **folds**: only `CLAUDE.md`, `settings.json`, `keybindings.json`, `statusline-command.sh`, `extra-system-prompt.txt`, `rules/`, `skills/`, `hooks/README.md` and `hooks/scripts/` become symlinks. Everything else there (`projects/`, `sessions/`, `history.jsonl`, caches, `plugins/`, `review-ledger/`, `hooks/logs/`, `hooks/.rename-plans-since`) stays real and untracked. `settings.local.json` is never stowed.
 
 - `CLAUDE.md` holds the global instructions; `codex/.codex/AGENTS.md` is a symlink to it.
 - `skills/shared/` holds reference docs that skills read by path; without a `SKILL.md` it is **not** a skill.
@@ -72,8 +72,8 @@ The Claude Code installer's `claude` symlink lands here: untracked, machine-spec
 
 ## Codex (`codex/.codex/`)
 
-`~/.codex/` folds the same way: only `config.toml`, `AGENTS.md` and `rules/default.rules` become symlinks. Everything else there (`auth.json`, `installation_id`, sqlite DBs, logs, `sessions/`, `history.jsonl`, caches, plugin caches, memories, worktrees, shell snapshots, temporary files, and automation reports) stays real and untracked.
+`~/.codex/` folds the same way: only `config.toml`, `AGENTS.md` and `rules/default.rules` become symlinks. Everything else there (`auth.json`, `installation_id`, sqlite DBs, logs, `sessions/`, `history.jsonl`, caches, memories, worktrees, shell snapshots, temporary files, and automation reports) stays real and untracked.
 
 ## Karabiner-Elements (`karabiner/.config/karabiner/`)
 
-The only package Stow deploys as a whole-directory symlink rather than folding. Its pitfalls are in `.claude/rules/karabiner.md`, which Claude Code loads on touching `karabiner/` and Codex never loads.
+The only package Stow deploys as a whole-directory symlink. Its pitfalls are in `.claude/rules/karabiner.md`, loaded by Claude Code on touching `karabiner/`, never by Codex.
