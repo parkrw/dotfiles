@@ -62,8 +62,8 @@ class Case(unittest.TestCase):
 
     def config(self, logs, name="logs.json"):
         path = os.path.join(self.dir, name)
-        with open(path, "w") as f:
-            f.write(logs if isinstance(logs, str) else json.dumps(logs))
+        with open(path, "wb") as f:
+            f.write(logs if isinstance(logs, bytes) else (logs if isinstance(logs, str) else json.dumps(logs)).encode())
         return path
 
     # A read-only reader cannot checkpoint, so a DB last closed by one keeps
@@ -177,17 +177,25 @@ class Config(Case):
     def test_a_bad_config_refuses_naming_the_file_and_writes_nothing(self):
         for i, text in enumerate(['{"ck": [', '["ck"]', '{"Ck": ["x"]}', '{"../x": ["x"]}', '{"ck": []}',
                                   '{"ck": "github.com/CloudKey-io/*"}', '{"ck": [1]}',
-                                  '{"ck": ["a"], "ck": ["b"]}']):
+                                  '{"ck": ["a"], "ck": ["b"]}', b'{"ck": ["\xff"]}']):
             with self.subTest(text=text):
                 path = self.config(text, f"bad{i}.json")
                 err = self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": path})
                 self.assertIn(path, err)
+                self.assertNotIn("Traceback", err)
                 self.fails(2, "plan", "list", tool="tasklog", repo="noorigin", env={"TASKLOG_CONFIG": path})
                 self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
 
     def test_an_unreadable_config_refuses(self):
         self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": self.dir})
         self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
+
+    def test_with_no_config_an_unlistable_db_dir_refuses_without_a_traceback(self):
+        os.makedirs(self.env["TASKLOG_DIR"], mode=0o300)
+        self.addCleanup(os.chmod, self.env["TASKLOG_DIR"], 0o700)
+        err = self.fails(1, "plan", "list", tool="tasklog", repo="other", env=self.no_config())
+        self.assertIn("cannot be listed", err)
+        self.assertNotIn("Traceback", err)
 
     def test_an_empty_config_owns_no_repo(self):
         path = self.config({}, "empty.json")
