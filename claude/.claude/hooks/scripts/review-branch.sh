@@ -207,9 +207,15 @@ Unverified either.
 - Correctness. A wrong result, a crash, or a hang on some input or state.
 - Security, data integrity, reliability. Injection; secrets or tokens in the
   diff; widened permissions; a bypassed gate (--no-verify, a repo-local
-  core.hooksPath, a hand-written marker). Lost or double-applied writes, and
-  partial failure that leaves inconsistent state. Races, unbounded retries,
-  missing timeouts.
+  core.hooksPath, a hand-written marker). A write route the diff adds or
+  loosens that lets a caller change what that caller cannot read, or that
+  changes a credential, an email or a second factor on a token alone. Vendor
+  or internal error text that reaches a customer-visible field or response.
+  Lost or double-applied writes, and partial failure that leaves inconsistent
+  state; a retry after a lost vendor reply that cannot recognize its own
+  earlier write. A uniqueness or limit check made outside the write it guards;
+  a record users create with no cap; an edit that overwrites a newer save.
+  Races, unbounded retries, missing timeouts.
 - Repo rules. Read this repo'\''s CLAUDE.md/AGENTS.md and the docs whose trigger
   matches the diff, then judge the diff against those — not against generic
   best practice. Naming, error handling, comments, and style are findings only
