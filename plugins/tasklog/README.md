@@ -15,7 +15,7 @@ Install it on a machine without the stowed `claude` package: with both, every ho
 
 ## Prerequisites
 
-macOS or Linux, or Windows through WSL; native Windows is not supported. bash, jq, python3 3.9 or later, node, git and gh. `/fan` and `/spawn` also need tmux.
+macOS or Linux, or Windows through WSL; native Windows is not supported. bash, jq, python3 3.9 or later, node, git, gh and `shasum` (perl). `/fan` and `/spawn` also need tmux.
 
 ## Hooks
 
@@ -26,7 +26,8 @@ The hooks deny and ask the way [`claude/.claude/hooks/README.md`](../../claude/.
 - `suite-gate.py` denies a whole-suite `npm test` at a repo root that does not run through `suite`.
 - `outcome-assert-gate.sh` denies call-shape assertions, mock frameworks and skipped tests in lines added to a test file.
 - `pr-size-gate.sh` and `branch-size-warn.sh` suggest a split for a large diff; `git-state-inject.sh` adds the measured git state before a git write.
-- `ftl-mode.sh`, `ftl-stop-gate.sh` and `ftl-every-prompt.sh` track an `/ftl` session and warn when a ship turn ends without a hand-off; `rename-plans.sh` renames a new plan file after its first heading.
+- `ftl-mode.sh` records the mode of an `/ftl` session and `ftl-stop-gate.sh` warns when a ship turn ends without a hand-off. `ftl-every-prompt.sh` tells Claude to run each prompt through `/ftl` in a repo where `claude-gate ftl on` was run.
+- `rename-plans.sh` renames a new plan file after its first heading.
 
 Kill switches: `~/.claude/hooks/.disabled` stops every hook but the write gate, and `~/.claude/hooks/.no-<script name without extension>` stops one. `bash-write-gate.sh` has no kill switch and fails closed. State and logs live under `~/.claude/hooks`.
 
