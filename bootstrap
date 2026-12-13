@@ -9,8 +9,9 @@
 # covers all of them, and stow, git, jq and python3 >= 3.9 are always checked.
 #
 # A stow is refused (exit 1, stow never runs) while a directory it would fold
-# into the repo is absent or a symlink: ~/.claude, ~/.codex, ~/.oh-my-zsh,
-# ~/.config, ~/.config/git and ~/.local must be real directories, because
+# into the repo is absent or a symlink: ~/.claude, ~/.claude/hooks, ~/.codex,
+# ~/.codex/rules, ~/.oh-my-zsh, ~/.config, ~/.config/git and ~/.local must be
+# real directories, because
 # Stow links a missing directory whole and the app's state then lands in git.
 # karabiner is the reverse: ~/.config/karabiner must be absent or already this
 # repo's link, since that package deploys as a whole-directory symlink. The
@@ -51,15 +52,17 @@ INSTALL = {
 }
 CREATE = {
     ".claude": "run claude once to create it",
+    ".claude/hooks": "mkdir ~/.claude/hooks",
     ".codex": "run codex once to create it",
+    ".codex/rules": "mkdir ~/.codex/rules",
     ".oh-my-zsh": 'sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"',
     ".config": "mkdir ~/.config",
     ".config/git": "mkdir -p ~/.config/git",
     ".local": "mkdir ~/.local",
 }
 REAL_DIRS = {
-    "claude": [".claude"],
-    "codex": [".codex"],
+    "claude": [".claude", ".claude/hooks"],
+    "codex": [".codex", ".codex/rules"],
     "git": [".config", ".config/git"],
     "karabiner": [".config"],
     "nvim": [".config"],
@@ -130,8 +133,10 @@ def karabiner():
         if os.path.realpath(path) == os.path.realpath(own):
             return Check("ok", subject)
         return Check("wrong", subject, f"it links to {os.readlink(path)}: rm ~/{rel}", True)
-    if os.path.lexists(path):
+    if os.path.isdir(path):
         return Check("wrong", subject, f"it is a real directory: mv ~/{rel} ~/{rel}.bak", True)
+    if os.path.lexists(path):
+        return Check("wrong", subject, f"it is a file: mv ~/{rel} ~/{rel}.bak", True)
     return Check("ok", subject)
 
 
