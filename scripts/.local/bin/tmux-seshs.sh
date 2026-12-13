@@ -1,21 +1,33 @@
 #!/usr/bin/env bash
+# tmux-seshs.sh [dir]: pick a directory with fzf, or take dir, and switch to its tmux session.
+# Extra picker roots: one directory per line in ${XDG_CONFIG_HOME:-~/.config}/tmux-seshs/roots; # lines are skipped.
 
 if [[ $# -eq 1 ]]; then
   selected=$1
 else
-  result=$(find \
-    /Users/ \
-    ~ \
-    ~/.claude/ \
-    ~/.claude/plans/ \
-    ~/Developments \
-    ~/Developments/tutorials/ \
-    ~/Developments/progrums/ \
-    ~/Developments/work/ \
-    ~/Developments/work/acme/ \
-    ~/Documents/ \
-    ~/Developments/work/acme/ \
-    -mindepth 1 -maxdepth 1 -type d | fzf --print-query)
+  roots=(
+    /Users/
+    ~
+    ~/.claude/
+    ~/.claude/plans/
+    ~/Developments
+    ~/Developments/tutorials/
+    ~/Developments/progrums/
+    ~/Developments/work/
+    ~/Documents/
+  )
+  roots_file=${XDG_CONFIG_HOME:-$HOME/.config}/tmux-seshs/roots
+  if [[ -f $roots_file ]]; then
+    while IFS= read -r root || [[ -n $root ]]; do
+      [[ $root =~ ^[[:space:]]*(#|$) ]] && continue
+      roots+=("${root/#\~/$HOME}")
+    done <"$roots_file"
+  fi
+  existing=()
+  for root in "${roots[@]}"; do
+    [[ -d $root ]] && existing+=("$root")
+  done
+  result=$(find "${existing[@]}" -mindepth 1 -maxdepth 1 -type d | fzf --print-query)
   status=$?
   query=$(head -1 <<<"$result")
   match=$(tail -n +2 <<<"$result")

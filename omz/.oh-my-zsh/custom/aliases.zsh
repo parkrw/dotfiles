@@ -47,7 +47,7 @@ alias rgf="rg --files | fzf --preview 'bat --color=always {}'"
 alias ff="fd --type f"
 alias dud="dust -d1"             # what's eating this dir
 
-# Git — human-only operations; see ops CLAUDE.md
+# Git — human-only operations
 # omz git plugin already gives gst/gd/gco/gcm/glol/grbi/gwip…
 alias ghi="githelp" # zsh git plugin commands
 alias lg='LG_CONFIG_FILE="$HOME/Library/Application Support/lazygit/config.yml,$HOME/.cache/nvim/lazygit-theme.yml" lazygit'
