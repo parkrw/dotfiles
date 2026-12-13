@@ -386,6 +386,136 @@ class Brief(Case):
         self.assertIn("  > line one\n  > line two", out)
 
 
+DRAFT = """# Token refresh
+
+Goal: sessions survive an expired access token.
+
+## Decisions
+
+- Refresh on 401 only, never on a timer.
+- Keep the old cookie name
+  for one release.
+
+## Rows
+
+### T1 refresh-client
+
+Retry once after a refresh.
+
+- est: S
+- owns: src/api/**
+- deps: -
+
+```
+est: L
+```
+
+### T2 refresh-ui
+
+- est: M
+- owns: src/ui/session/**
+- deps: T1
+
+## Briefs
+
+### T1 brief
+
+Start at `src/api/client.js:40`.
+
+Done when: `npm test -- client` passes.
+
+### T2 brief
+
+Done when: the banner test passes.
+"""
+
+
+class Import(Case):
+    def draft(self, text=DRAFT, name="DRAFT.md"):
+        with open(os.path.join(self.repos["core"], name), "w") as f:
+            f.write(text)
+
+    def rows(self, slug="tok"):
+        return {r["code"]: r for r in json.loads(self.ok("show", slug, "--json"))}
+
+    def counts(self):
+        return [self.sql(f"SELECT count(*) FROM {t}") for t in ("plans", "prs", "events", "decisions")]
+
+    def test_import_writes_the_plan_its_rows_briefs_and_decisions(self):
+        self.draft()
+        self.assertIn("imported plan tok (new): 2 rows, 2 new decisions", self.ok("plan", "import", "tok", "--path", "DRAFT.md"))
+        rows = self.rows()
+        self.assertEqual([(r["state"], r["ref"], r["est"], r["owns"], r["deps"]) for r in rows.values()],
+                         [("planned", "T1 refresh-client", "S", "src/api/**", None),
+                          ("planned", "T2 refresh-ui", "M", "src/ui/session/**", "T1")])
+        out = self.ok("brief", "tok", "T1")
+        for want in ["# tok T1 — Token refresh", "Retry once after a refresh.", "Done when: `npm test -- client` passes.",
+                     "Refresh on 401 only, never on a timer.", "Keep the old cookie name for one release."]:
+            self.assertIn(want, out)
+        self.assertEqual(self.ok("gaps", "tok"), "")
+
+    def test_reimporting_an_unchanged_file_writes_nothing(self):
+        self.draft()
+        self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        before = self.counts()
+        out = self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.assertIn("2 rows, 0 new decisions", out)
+        self.assertEqual(re.findall(r"(?m)^T\d +(\w+)", out), ["same", "same"])
+        self.assertEqual(self.counts(), before)
+
+    def test_reimport_updates_a_changed_row_and_clears_its_deps(self):
+        self.draft()
+        self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.draft(DRAFT.replace("- deps: T1", "- deps: none").replace("the banner test", "the toast test"))
+        out = self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.assertEqual(re.findall(r"(?m)^T\d +(\w+)", out), ["same", "update"])
+        self.assertIsNone(self.rows()["T2"]["deps"])
+        self.assertIn("Done when: the toast test passes.", self.ok("brief", "tok", "T2"))
+
+    def test_any_gap_refuses_the_whole_file_and_writes_nothing(self):
+        for broken, want in [
+            (DRAFT.replace("- est: M\n", ""), "T2: est must be one of S|M|L"),
+            (DRAFT.replace("- owns: src/ui/session/**\n", ""), "T2: owns must name the globs it writes"),
+            (DRAFT.split("### T2 brief")[0], "T2: no ### T2 brief under ## Briefs"),
+            (DRAFT.replace("Done when: the banner", "Then the banner"), "T2: its brief has no Done when line"),
+            (DRAFT.replace("- deps: T1", "- deps: T9"), "T2: deps names T9, no row of this plan"),
+            (DRAFT.replace("- deps: T1", "- deps: T2"), "T2: deps names T2, itself"),
+            (DRAFT.replace("- deps: -", "- deps: T2"), "deps cycle: T1 -> T2 -> T1"),
+            (DRAFT.replace("### T2 refresh-ui", "### T1 refresh-client"), "T1 has two row headings"),
+            (DRAFT.replace("## Rows", "## Tasks"), "no single ## Rows section"),
+            (DRAFT.replace("# Token refresh", "Token refresh"), "no # title heading"),
+            (DRAFT + "\n### T3 brief\n\nDone when: x\n", "T3: a brief with no row under ## Rows"),
+        ]:
+            with self.subTest(want=want):
+                self.draft(broken)
+                self.assertIn(want, self.fails(1, "plan", "import", "tok", "--path", "DRAFT.md"))
+                self.assertEqual(self.counts(), [0, 0, 0, 0])
+
+    def test_a_row_past_planned_refuses_the_import(self):
+        self.draft()
+        self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.ok("state", "tok", "T1", "building", "--branch", "t1-refresh")
+        self.draft(DRAFT.replace("the banner test", "the toast test"))
+        self.assertIn("T1 is building; import writes only planned rows",
+                      self.fails(1, "plan", "import", "tok", "--path", "DRAFT.md"))
+        self.assertEqual((self.rows()["T1"]["state"], self.rows()["T1"]["branch"]), ("building", "t1-refresh"))
+        self.assertNotIn("toast", self.ok("brief", "tok", "T2"))
+
+    def test_check_prints_the_import_and_writes_nothing(self):
+        self.draft()
+        out = self.ok("plan", "import", "tok", "--path", "DRAFT.md", "--check")
+        self.assertIn("would import plan tok (new): 2 rows, 2 new decisions", out)
+        self.assertEqual(re.findall(r"(?m)^T\d +(\w+)", out), ["new", "new"])
+        self.assertEqual(self.counts(), [0, 0, 0, 0])
+
+    def test_a_slug_already_on_another_file_is_refused(self):
+        self.plan("tok")
+        self.draft()
+        self.assertIn(f"plan tok is on {self.repos['core']}/PLAN.md",
+                      self.fails(1, "plan", "import", "tok", "--path", "DRAFT.md"))
+        self.assertEqual(self.sql("SELECT count(*) FROM prs"), 0)
+
+
 class Transactions(Case):
     def setUp(self):
         super().setUp()
@@ -428,7 +558,8 @@ class Usage(Case):
     def test_bad_commands_fail_with_usage(self):
         self.fails(1, "frob")
         self.fails(1, "toString")
-        self.assertIn("plan add <slug> --path P | plan set <slug> | plan list [open|all|done] | plan rm <slug>", self.fails(1, "plan", "frob"))
+        self.assertIn("plan add <slug> --path P | plan set <slug> | plan import <slug> --path P | plan list [open|all|done] | "
+                      "plan rm <slug>", self.fails(1, "plan", "frob"))
         self.assertIn("flake add <test_id> [note] | list | rm <test_id> | match", self.fails(1, "flake", "frob"))
         self.fails(1, "show", "--frob")
 
@@ -442,7 +573,7 @@ class Help(Case):
     def test_top_level_help_lists_every_command(self):
         for argv in ([], ["--help"], ["help"]):
             starts = [line.split()[1] for line in self.ok(*argv).splitlines() if line.startswith("worklog ")]
-            self.assertEqual(starts, ["plan", "plan", "plan", "plan", "state", "event", "decide", "show", "log", "flake",
+            self.assertEqual(starts, ["plan", "plan", "plan", "plan", "plan", "state", "event", "decide", "show", "log", "flake",
                                       "brief", "gaps", "suite-run"], argv)
 
     def test_command_help_prints_only_its_lines(self):
@@ -452,7 +583,9 @@ class Help(Case):
         self.assertEqual(len(out.splitlines()), 3, out)
         self.assertEqual(self.ok("plan", "--help").splitlines(),
                          ["worklog plan add <slug> --path PLAN.md [--title T]",
-                          "worklog plan set <slug> [--path PLAN.md] [--title T]", "worklog plan list [open|all|done] [--path]",
+                          "worklog plan set <slug> [--path PLAN.md] [--title T]",
+                          "worklog plan import <slug> --path PLAN.md [--title T] [--check]",
+                          "worklog plan list [open|all|done] [--path]",
                           "worklog plan rm <slug>"])
 
     def test_help_needs_no_owned_repo_and_opens_no_db(self):
