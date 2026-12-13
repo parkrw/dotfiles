@@ -64,6 +64,8 @@ Then `git -C "$worktree" diff --name-only <default> -- CHANGELOG.md` prints noth
 
 Before round 1, a pre-review: one Sonnet subagent (`model: "sonnet"`, `description: "ftl pre-review"`, no `subagent_type` - in every ship mode the agent gate allows exactly that spawn without a prompt) reads `git -C "$worktree" diff <base>...HEAD` and Orient 2a's past findings for every path the diff touches. It writes one line per past finding, `does not recur: <why>` or `RECURS at <path:line>: <what>`, then at most 15 edge cases the diff meets, one line each, `- <function/component/route>: <input or state> -> <expected behaviour>`, drawn from the Edge cases, Invariants and Consumers bullets of Orient 2a, which its prompt quotes whole. Save its output, unedited, to `~/.claude/review-ledger/prereview/<repo>-<branch>-<sha>.md` - `<repo>` the basename of Orient 2a's `<main-checkout>`, `<branch>` with each `/` as `-`, `<sha>` from `git -C "$worktree" rev-parse --short=12 HEAD` - so it can be graded later against the round-1 findings the ledger records for that branch. Then, for each edge-case line, append `tested: <test file>:<test name>` (an existing test that asserts that outcome, or a new one) or `cannot occur: <why>` to the saved file. Fix each RECURS and each line whose new test fails, and commit.
 
+When `risk-paths -C "$worktree"` prints a `slow read:` line, a second Sonnet subagent (`model: "sonnet"`, `description: "ftl outside-diff"`, no `subagent_type`) reads the code this diff does not touch, which the review leaves out. Its prompt quotes the `slow read:` line and Orient 2a's Invariants bullet whole. For each function, route, stored field and error message the diff changes, it `git grep`s the callers, the sibling routes of the same kind, every other reader and writer of the same record, background loops included, and every sink of the same text, and writes one line each: `holds: <path:line> - <question> - <why>` or `BREAKS: <path:line> - <question> - <what>`. Save its output, unedited, beside the pre-review's, as `<repo>-<branch>-<sha>-outside.md`. Fix each `BREAKS` this diff caused, with a test, and commit; one that predates the diff becomes a `Your calls` line, `outside: <path:line> - <what>`.
+
 Then Check step 2's commands, its related tests among them with no `NEW RED`, have passed on HEAD, and so have the tests step 3a or step 6 chose. Round 1 of at most 10:
 
 ```
@@ -101,7 +103,7 @@ No fetch, no second rebase or merge and no re-review: push the branch as reviewe
 - `git -C <worktree> push -u origin <branch>`, then `cd <worktree> && gh pr create --title '<title>' --body-file <body-file>`. Literal paths. Single-quote the title; one with an apostrophe goes in double quotes and carries no `$` or backtick. No `--draft`: a draft is the human's call, and CI may run nothing on one.
 - Go on to step 6 with the URL `gh pr create` printed.
 
-Do not push when the loop stopped with findings open (round 10, or every finding judged wrong), a `NEW RED` stands, step 3a stopped, or the gate or pre-push refuses. Print the block below for the human instead, placeholders filled, and nothing else - no smell line, no summary. The human pastes it into a shell that sits in some other directory and has no `$worktree`, so every path is a literal absolute path and the block opens with `cd`.
+Do not push when the loop stopped with findings open (round 10, or every finding judged wrong), a `NEW RED` stands, step 3a stopped, or the gate or pre-push refuses. Print Check step 7's `Your calls` block, then the block below for the human, placeholders filled, and nothing else - no smell line, no summary. The human pastes it into a shell that sits in some other directory and has no `$worktree`, so every path is a literal absolute path and the block opens with `cd`.
 
 ```
 cd <worktree>
@@ -109,7 +111,7 @@ git push -u origin <branch>
 gh pr create --title '<title>' --body-file <body-file>
 ```
 
-When Orient step 2b printed a plan, or the caller named a tasklog plan and code, record this task's status as the last write before printing: `tasklog state <plan> <code> <state> --branch <branch> --head <sha>`, plus `--pr <N>` when Ship opened one. `<state>` is `ready` after its `0`, `merged` or `dropped` after its `4` as GitHub says, `blocked` when the work stopped, and `review` otherwise. Then `tasklog event <plan> <code> handoff -` with the PR URL and step 6's verdict, or why it stopped, on stdin.
+When Orient step 2b printed a plan, or the caller named a tasklog plan and code, record this task's status as the last write before printing: `tasklog state <plan> <code> <state> --branch <branch> --head <sha>`, plus `--pr <N>` when Ship opened one. `<state>` is `ready` after its `0`, `merged` or `dropped` after its `4` as GitHub says, `blocked` when the work stopped, and `review` otherwise. Then `tasklog event <plan> <code> handoff -` with the PR URL, step 6's verdict or why it stopped, and the `Your calls` block on stdin.
 
 `<default>` and `<default-checkout>` are as `SKILL.md` defines them, and `<title>` as Check step 7 does. When step 1 carried uncommitted work over, the block's second line is the Worktree section's restore and clean line. A PR that finishes an issue ends its body with `Closes #N`.
 
@@ -119,7 +121,7 @@ The PR is green when every check has passed or skipped and GitHub would let it s
 
 Round 1 of at most 5. Run `pr-wait <url>` in the background and wait for it; CI takes minutes to an hour, and the background run re-invokes the session when it exits. End the waiting turn with `waiting for CI: <url>`, the URL mid-line: a URL alone on its line is the hand-off. `pr-wait` prints a line each time the check counts change, then one verdict line, and exits - on the first red, a conflict or a failed check, without waiting for the other checks:
 
-- `0 ready`, on a PR whose `gh pr view <url> --json author -q .author.login` equals `gh api user -q .login`: read the head with `gh pr view <url> --json headRefOid -q .headRefOid`, then hand off. Print the PR URL alone on its line, then `ready`, then the merge command for the human, the full sha typed literally:
+- `0 ready`, on a PR whose `gh pr view <url> --json author -q .author.login` equals `gh api user -q .login`: read the head with `gh pr view <url> --json headRefOid -q .headRefOid`, then hand off. Print the PR URL alone on its line, then `ready`, then Check step 7's `Your calls` block, then the merge command for the human, the full sha typed literally:
 
   ```
   gh pr merge <url> --squash --match-head-commit <sha>

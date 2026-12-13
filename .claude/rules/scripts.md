@@ -8,7 +8,9 @@ paths: ["scripts/**"]
 
 - `cht.sh` — vendored cheat.sh client; upstream, never hand-edit.
 - `pr-wait` — waits until a PR can squash-merge or first goes red; `/ftl ship` runs it.
-- `suite` — runs a full test suite in one of N machine-wide slots. Tests: `python3 scripts/.local/bin/test_suite.py`, `python3 claude/.claude/hooks/scripts/test_suite_gate.py`.
+- `suite` — runs a test command in one of N machine-wide slots; `--shuffled` reruns a green vitest command shuffled on two workers. Tests: `python3 scripts/.local/bin/test_suite.py`, `python3 claude/.claude/hooks/scripts/test_suite_gate.py`.
+- `risk-paths` — prints the `slow read:` line for changed paths that touch money or credentials, or that `~/.claude/risk-paths/<repo>` lists; `/ftl` hand-offs and Ship's outside-diff pass read it. Tests: `python3 scripts/.local/bin/test_risk_paths.py`.
+- `lead-overlap` — ranks a lead's commits by the lines of yours they rewrote; `/review-insights --lead` reads it. Tests: `python3 scripts/.local/bin/test_lead_overlap.py`.
 - `tasklog` — a sqlite log of plans, rows, events, decisions and flakes per work context, and `/fan`'s task table. `cklog` and `vanlog` are tracked symlinks to it. Tests: `python3 scripts/.local/bin/test_tasklog.py`.
 - `reqd` — a gitignored symlink putting `~/Developments/progrums/reqd/reqd` on PATH.
 

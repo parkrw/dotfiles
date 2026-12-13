@@ -2,7 +2,9 @@
 # outcome-assert-gate.sh — PreToolUse(Edit|Write|MultiEdit). Denies call-shape
 # assertions, mock frameworks, and skipped tests in lines being added to a test
 # file. Syntactic only: hand-rolled fakes and Bash-written files pass through
-# to the review gate (review-branch.sh), which judges meaning.
+# to the review gate (review-branch.sh), which judges meaning. A JS test file
+# that defines a helper a shared test module already exports gets advice
+# naming that module, never a denial.
 #
 # Fails OPEN: a lint, not a permission gate.
 # Kill switch: touch ~/.claude/hooks/.no-outcome-assert-gate
@@ -71,6 +73,16 @@ added=$(awk -v write="$is_write" '
     }
   }' <(current) <(head_copy) <(replaced) - <<<"$inserted")
 
+shared=""
+if [[ "$lang" == js ]] && root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); then
+  names=$({ grep -oE '^(export )?(async )?(function\*? +[A-Za-z_][A-Za-z0-9_]*|(const|let) +[A-Za-z_][A-Za-z0-9_]* *= *(async *)?(\(|function|[A-Za-z_][A-Za-z0-9_]* *=>))' <<<"$added" || true; } |
+    sed -E 's/^(export )?(async )?(function\*?|const|let) +//; s/[^A-Za-z0-9_].*//' | sort -u | head -12 | paste -sd '|' -)
+  if [[ -n "$names" ]]; then
+    shared=$(git -C "$root" grep -n -E "^export (async )?(function\*?|const|let) +($names)([^A-Za-z0-9_]|\$)" -- \
+      ':(glob)**/test/**' ':(glob)**/tests/**' ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' 2>/dev/null | head -5 || true)
+  fi
+fi
+
 # Call-shape and mock names that are distinctive in any language go here. The
 # rest are matched only in the language where they mean a mock or a skip: a Go
 # `pending []string` field, a JS `{ pending: true }` state, and a test client's
@@ -108,7 +120,12 @@ case "$lang" in
 esac
 pat=$(IFS='|'; echo "${pats[*]}")
 hits=$(grep -E "$pat" <<<"$added" || true)
-[[ -z "$hits" ]] && exit 0
+if [[ -z "$hits" ]]; then
+  [[ -z "$shared" ]] && exit 0
+  jq -n --arg r "A shared test module already exports a helper this edit defines. Import it, or keep the local one only where it differs:
+$shared" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
+  exit 0
+fi
 
 {
   echo "Test standard: assert observable outcomes (results, return codes, emitted output, side effects), not call shape. No mock that neuters the path under test; inject a seam and assert the result. No skip: fix or delete."

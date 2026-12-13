@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+# lead-overlap — which of a lead's commits rewrote lines you wrote.
+#
+#   lead-overlap --lead <author> [--me <author>] [--since <date>] [--until <date>]
+#                [-C <dir>] [--ref <ref>] [--top <n>] [--json]
+#
+# For each non-merge commit by --lead (a regex on the author, case ignored)
+# reachable from --ref (default origin/HEAD) since --since (default 30 days
+# ago), every line the commit deletes or rewrites is blamed at the commit's
+# parent. A line counts as yours when its author name or mail matches --me (a
+# regex, default git's user.name). Changelogs and lockfiles are skipped.
+#
+# The digest lists the commits that changed your lines, most source lines
+# first, each with your commits those lines came from; /review-insights --lead
+# reads it. --json prints every commit with its per-file counts.
+import argparse
+import concurrent.futures
+import json
+import re
+import subprocess
+import sys
+
+SKIP = re.compile(r"(^|/)(package-lock\.json|CHANGELOG\.md)$|^changelog\.d/|\.lock$")
+TEST = re.compile(r"(^|/)(test|tests|__tests__|e2e)/|\.test\.|\.spec\.|(^|/)test_[^/]*\.py$")
+DOC = re.compile(r"\.md$")
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
+RANGES_PER_BLAME = 200
+
+
+def git(cwd, *argv):
+    p = subprocess.run(["git", "-C", cwd, *argv], capture_output=True)
+    return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else ""
+
+
+def kind(path):
+    return "test" if TEST.search(path) else "doc" if DOC.search(path) else "src"
+
+
+def old_ranges(cwd, sha):
+    files, path = [], None
+    for line in git(cwd, "show", "--format=", "-U0", "--no-color", "-M", sha).split("\n"):
+        if line.startswith("--- "):
+            path = None if line == "--- /dev/null" else line[6:]
+            if path:
+                files.append((path, []))
+        elif line.startswith("@@ ") and path:
+            m = HUNK.match(line)
+            if m and (m.group(2) is None or int(m.group(2)) > 0):
+                files[-1][1].append((int(m.group(1)), int(m.group(2) or 1)))
+    return [(p, r) for p, r in files if r and not SKIP.search(p)]
+
+
+def blame(cwd, sha, path, ranges, me):
+    mine, total, sources = 0, 0, {}
+    for i in range(0, len(ranges), RANGES_PER_BLAME):
+        spans = [a for start, count in ranges[i:i + RANGES_PER_BLAME] for a in ("-L", f"{start},+{count}")]
+        source = name = None
+        for line in git(cwd, "blame", "-w", "--line-porcelain", *spans, f"{sha}^", "--", path).split("\n"):
+            m = re.match(r"^([0-9a-f]{40}) \d+ \d+", line)
+            if m:
+                source = m.group(1)
+            elif line.startswith("author "):
+                name = line[7:]
+            elif line.startswith("author-mail "):
+                total += 1
+                if me.search(name or "") or me.search(line[12:]):
+                    mine += 1
+                    sources[source] = sources.get(source, 0) + 1
+    return mine, total, sources
+
+
+def measure(cwd, commit, me):
+    sha, date, subject = commit
+    out = {"sha": sha, "date": date, "subject": subject, "src": 0, "test": 0, "doc": 0, "old": 0, "files": [],
+           "sources": {}}
+    for path, ranges in old_ranges(cwd, sha):
+        mine, total, sources = blame(cwd, sha, path, ranges, me)
+        out["old"] += total
+        if mine:
+            out[kind(path)] += mine
+            out["files"].append({"path": path, "mine": mine, "total": total})
+            for source, n in sources.items():
+                out["sources"][source] = out["sources"].get(source, 0) + n
+    out["mine"] = out["src"] + out["test"] + out["doc"]
+    return out
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="lead-overlap")
+    parser.add_argument("--lead", required=True)
+    parser.add_argument("--me")
+    parser.add_argument("--since", default="30 days ago")
+    parser.add_argument("--until")
+    parser.add_argument("-C", dest="cwd", default=".")
+    parser.add_argument("--ref", default="origin/HEAD")
+    parser.add_argument("--top", type=int, default=20)
+    parser.add_argument("--json", action="store_true")
+    opts = parser.parse_args(argv)
+
+    mine = opts.me or re.escape(git(opts.cwd, "config", "user.name").strip())
+    if not mine:
+        print("lead-overlap: no --me and git has no user.name", file=sys.stderr)
+        return 64
+    me = re.compile(mine, re.I)
+    if not git(opts.cwd, "rev-parse", "--verify", "--quiet", opts.ref):
+        print(f"lead-overlap: no ref {opts.ref} in {opts.cwd}", file=sys.stderr)
+        return 1
+    log = ["log", opts.ref, "--no-merges", "-i", f"--author={opts.lead}", f"--since={opts.since}",
+           "--date=short", "--format=%H%x09%ad%x09%s"]
+    if opts.until:
+        log.append(f"--until={opts.until}")
+    commits = [tuple(line.split("\t", 2)) for line in git(opts.cwd, *log).splitlines() if line]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        measured = list(pool.map(lambda c: measure(opts.cwd, c, me), commits))
+
+    if opts.json:
+        json.dump(measured, sys.stdout, indent=1)
+        print()
+        return 0
+    hits = sorted((c for c in measured if c["mine"]), key=lambda c: (-c["src"], -c["mine"]))
+    print(f"lead-overlap: {len(measured)} commits by {opts.lead} since {opts.since}; {len(hits)} rewrote lines of "
+          f"{mine} ({sum(c['mine'] for c in hits)} of {sum(c['old'] for c in measured)} lines)")
+    for c in hits[:opts.top]:
+        print(f"{c['sha'][:12]} {c['date']} src={c['src']} test={c['test']} doc={c['doc']} | {c['subject']}")
+        for f in sorted(c["files"], key=lambda f: -f["mine"])[:3]:
+            print(f"    {f['path']}: {f['mine']} of {f['total']}")
+        for source, n in sorted(c["sources"].items(), key=lambda s: -s[1])[:3]:
+            print(f"    from {git(opts.cwd, 'show', '-s', '--date=short', '--format=%h %ad %s', source).strip()} ({n})")
+    if len(hits) > opts.top:
+        print(f"... {len(hits) - opts.top} more; --top {len(hits)} lists them")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

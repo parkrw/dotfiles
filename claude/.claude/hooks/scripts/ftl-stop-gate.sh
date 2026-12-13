@@ -174,6 +174,8 @@ else
   fi
   [[ "$handed_off" == true ]] ||
     failed+=("the last message is neither the PR URL on its own line nor the cd/push hand-off block of Ship step 5")
+  grep -qE '^[[:space:]*_>#-]*Your calls:' <<<"$msg" ||
+    failed+=("the hand-off has no Your calls: line; Check step 7 prints it above the remote half")
   if (( ${#failed[@]} )); then verdict=fail; else verdict=pass; fi
 fi
 

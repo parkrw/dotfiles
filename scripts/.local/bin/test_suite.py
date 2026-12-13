@@ -220,7 +220,7 @@ class Reds(Case):
         subprocess.run([os.path.join(BIN, "cklog"), "flake", "add", "chart-math > pointGrid"], cwd=self.core,
                        env=self.env, check=True, capture_output=True)
         code, out = self.suite(*self.cat)
-        self.assertIn("KNOWN RED test/chart-math.test.js > chart-math > pointGrid spreads points", out)
+        self.assertIn("KNOWN RED test/chart-math.test.js > chart-math > pointGrid spreads points (seen 1)\n", out)
         self.assertIn("NEW RED test/glance-row.test.jsx > GlanceRow > renders the count", out)
         self.assertIn("NEW RED chart-heatmap: legend swatches\n", out)
         self.assertIn("suite: exit 1, 2 new, 1 known, waited 0s", out)
@@ -242,6 +242,41 @@ class Reds(Case):
         other = os.path.join(self.dir, "other")
         git("init", "-q", "-b", "main", other)
         self.assertIn("suite: exit 1, 3 new, 0 known", self.suite(*self.cat, cwd=other)[1])
+
+
+class Shuffled(Case):
+    def vitest(self, fail_when=""):
+        path = os.path.join(self.dir, "vitest")
+        with open(path, "w") as f:
+            f.write(f'#!/bin/sh\necho "ran: $*"\ncase "$*" in *{fail_when or "never-matches"}*) exit 1;; esac\n')
+        os.chmod(path, 0o755)
+        return path
+
+    def test_a_green_vitest_run_is_rerun_shuffled_on_two_workers(self):
+        code, out = self.suite("--shuffled", self.vitest(), "run", "a.test.js")
+        self.assertEqual(code, 0)
+        self.assertIn("ran: run a.test.js\n", out)
+        self.assertIn("ran: run a.test.js --sequence.shuffle --maxWorkers=2\n", out)
+
+    def test_a_red_shuffled_pass_is_the_exit_code(self):
+        code, out = self.suite("--shuffled", self.vitest(fail_when="shuffle"), "run", "a.test.js")
+        self.assertEqual(code, 1)
+        self.assertIn("suite: exit 1,", out)
+
+    def test_a_red_first_pass_is_not_rerun(self):
+        code, out = self.suite("--shuffled", self.vitest(fail_when="run"), "run", "a.test.js")
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("ran: "), 1)
+
+    def test_a_command_that_names_no_vitest_runs_once_and_says_so(self):
+        code, out = self.suite("--shuffled", "sh", "-c", "echo once")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.count("once\n"), 1)
+        self.assertIn("no shuffled pass", out)
+
+    def test_without_the_flag_a_vitest_run_is_not_rerun(self):
+        code, out = self.suite(self.vitest(), "run", "a.test.js")
+        self.assertEqual(out.count("ran: "), 1)
 
 
 class Naming(Case):
