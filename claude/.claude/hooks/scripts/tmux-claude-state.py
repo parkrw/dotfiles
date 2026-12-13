@@ -2,7 +2,7 @@
 """Mirror this Claude Code session's state onto its tmux pane as @claude_state.
 
 claude.conf counts panes by state for the status line: working, waiting (a
-permission or elicitation prompt) and done (finished, not yet looked at).
+permission or elicitation prompt) and idle.
 """
 import json
 import os
@@ -18,9 +18,7 @@ def state_for(event):
         return "working"
     if name == "Notification":
         return "waiting" if event.get("notification_type") in WAITING_NOTIFICATIONS else None
-    if name == "Stop":
-        return "done"
-    if name == "SessionStart":
+    if name in ("Stop", "SessionStart"):
         return "idle"
     if name == "SessionEnd":
         return ""
@@ -30,14 +28,6 @@ def state_for(event):
 def tmux_command(pane, state):
     if state == "":
         set_state = ["set", "-pu", "-t", pane, "@claude_state"]
-    elif state == "done":
-        # A pane already in front of an attached client has been seen.
-        set_state = [
-            "if", "-F", "-t", pane,
-            "#{&&:#{pane_active},#{&&:#{window_active},#{session_attached}}}",
-            f"set -p -t {pane} @claude_state idle",
-            f"set -p -t {pane} @claude_state done",
-        ]
     else:
         set_state = ["set", "-p", "-t", pane, "@claude_state", state]
     return ["tmux", *set_state, ";", "refresh-client", "-S"]
