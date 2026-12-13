@@ -25,6 +25,12 @@ def state_for(event):
     return None
 
 
+def current_state(pane):
+    result = subprocess.run(["tmux", "show", "-pqv", "-t", pane, "@claude_state"],
+                            capture_output=True, text=True, timeout=3, check=False)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
 def tmux_command(pane, state):
     if state == "":
         set_state = ["set", "-pu", "-t", pane, "@claude_state"]
@@ -43,7 +49,7 @@ def main():
     except ValueError:
         return
     state = state_for(event)
-    if state is None:
+    if state is None or state == current_state(pane):
         return
     subprocess.run(tmux_command(pane, state), stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL, timeout=3, check=False)
