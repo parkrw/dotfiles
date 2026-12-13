@@ -36,7 +36,7 @@ Before step 0, without printing it:
 
 1. **Diff.** No argument → the session's working directory: checkout `git rev-parse --show-toplevel`, branch `git branch --show-current`. On the default branch (`git rev-parse --abbrev-ref origin/HEAD` names it) or a detached HEAD, list the branches from `git worktree list` and ask which to walk. A branch → its checkout from `git worktree list`, else diff by ref. A PR number → `gh pr view N --json headRefName,baseRefName,title,body,url,closingIssuesReferences` and `gh pr diff N`. Base: `--base`, else the PR's base, else `origin/HEAD`. Read `git diff --stat <base>...<head>` and `git diff <base>...<head>`.
 2. **Intent**, most authoritative first:
-   - tasklog: the row whose `branch` is the target in `tasklog show --all --json`, then `tasklog brief <plan> <code>`: plan section, brief, decisions, progress, `finding`, `review` and `proof` events. Exit 2 means no log owns the repo; go on without it.
+   - tasklog: the row whose `branch` is the target in `tasklog show --all --json`, then `tasklog brief <plan> <code>`: plan section, brief, decisions, progress, `finding`, `review`, `proof` and `handoff` events. Exit 2 means no log owns the repo; go on without it.
    - The PR title and body, its linked issue (`gh issue view N`), and the commits: `git log --format='%h %s%n%b' <base>..<head>`.
    - Review findings: runs on this branch in `claude-review-stats --json --repo <checkout>`.
    - The surrounding code: callers, the tests, the rules file.
@@ -44,7 +44,7 @@ Before step 0, without printing it:
 
 ## Step 0 - Orient
 
-Print the intent in two or three lines, citing where each part comes from; the step list (number, title, files); and any mismatch already visible: a change no source names, or a stated goal with no change. End the turn with the prompt line.
+Print the `Your calls` lines of the row's latest `handoff` event first, when it has any. Then print the intent in two or three lines, citing where each part comes from; the step list (number, title, files); and any mismatch already visible: a change no source names, or a stated goal with no change. End the turn with the prompt line.
 
 ## Each step
 

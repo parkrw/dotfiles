@@ -302,6 +302,14 @@ class Flakes(Case):
         self.assertIn("panel-table padding     0", out)
         self.assertNotIn("first note", out)
 
+    def test_match_seen_prints_each_known_flakes_sighting_count(self):
+        self.ok("flake", "add", "chart-math > pointGrid")
+        ids = ("ui/test/chart-math.test.js > chart-math > pointGrid spreads", "web/test/new.test.jsx > breaks")
+        self.match(*ids)
+        self.assertEqual(self.ok("flake", "match", "--seen", stdin="\n".join(ids) + "\n"),
+                         "KNOWN 2 ui/test/chart-math.test.js > chart-math > pointGrid spreads\n"
+                         "NEW web/test/new.test.jsx > breaks\n")
+
     def test_a_blank_id_is_refused(self):
         self.fails(1, "flake", "add", "")
         self.fails(1, "flake", "add", " ")

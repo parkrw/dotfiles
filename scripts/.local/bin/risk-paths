@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+# risk-paths — name the changed paths that deserve a slow read: code that moves
+# money, that sets or checks a credential, or that the repo's own list marks.
+#
+#   risk-paths [-C <dir>] [--base <ref>]
+#   git diff --name-only | risk-paths --stdin
+#
+# Prints one line, "slow read: <paths> - <classes> - /walk <branch>", or
+# nothing. The changed paths are the branch diff against --base (default
+# origin/HEAD) plus staged, unstaged and untracked files; --stdin reads them
+# instead. Tests, docs and lockfiles never count.
+#
+# A path's class comes from its words (billing, invoice, password, token, ...)
+# and from ~/.claude/risk-paths/<repo>, <repo> being the main checkout's
+# directory name: one "<class>: <glob>" per line, "-: <glob>" to leave a path
+# out, "#" for a comment. RISK_PATHS_DIR overrides the directory.
+import argparse
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+
+WORDS = {
+    "money": {"bill", "billing", "invoice", "payment", "charge", "credit", "refund", "coupon", "voucher", "tax",
+              "taxes", "price", "pricing", "money", "ledger", "checkout", "topup"},
+    "credentials": {"auth", "authn", "authz", "oauth", "password", "passwd", "credential", "secret", "token",
+                    "session", "login", "signin", "mfa", "otp", "totp", "2fa", "twofactor", "privilege",
+                    "permission", "acl", "sso", "keycloak", "apikey", "csrf", "jwt"},
+}
+SKIP_DIRS = {"test", "tests", "__tests__", "e2e", "docs", "doc", "fixtures", "changelog.d"}
+SKIP_NAME = re.compile(r"(\.test\.|\.spec\.|^test_.*\.py$|_test\.[a-z]+$|\.md$|\.lock$|^package-lock\.json$)")
+SHOWN = 6
+
+
+def git(cwd, *argv):
+    p = subprocess.run(["git", "-C", cwd, *argv], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def words(path):
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", path).lower()
+    found = set(re.findall(r"[a-z0-9]+", spaced))
+    found |= {w[:-1] for w in found if len(w) > 3 and w.endswith("s")}
+    if re.search(r"two[-_ ]?factor", spaced):
+        found.add("twofactor")
+    return found
+
+
+def skipped(path):
+    parts = path.split("/")
+    return bool(SKIP_DIRS & set(parts[:-1])) or bool(SKIP_NAME.search(parts[-1]))
+
+
+def repo_rules(cwd):
+    common = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    top = re.sub(r"/\.git$", "", common) if common else git(cwd, "rev-parse", "--show-toplevel") or cwd
+    base = os.environ.get("RISK_PATHS_DIR") or os.path.expanduser("~/.claude/risk-paths")
+    rules = []
+    try:
+        with open(os.path.join(base, os.path.basename(top))) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and ":" in line:
+                    cls, glob = line.split(":", 1)
+                    rules.append((cls.strip(), glob.strip()))
+    except OSError:
+        pass
+    return rules
+
+
+def classes(path, rules):
+    if skipped(path) or any(c == "-" and fnmatch.fnmatchcase(path, g) for c, g in rules):
+        return []
+    found = words(path)
+    hit = [c for c in ("money", "credentials") if WORDS[c] & found]
+    hit += sorted({c for c, g in rules if c != "-" and c not in hit and fnmatch.fnmatchcase(path, g)})
+    return hit
+
+
+def changed(cwd, base):
+    out = []
+    if git(cwd, "rev-parse", "--verify", "--quiet", base):
+        out += git(cwd, "diff", "--name-only", f"{base}...HEAD").splitlines()
+    out += git(cwd, "diff", "--name-only", "HEAD").splitlines()
+    out += git(cwd, "ls-files", "--others", "--exclude-standard").splitlines()
+    return out
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="risk-paths", add_help=False)
+    parser.add_argument("-C", dest="cwd", default=".")
+    parser.add_argument("--base", default="origin/HEAD")
+    parser.add_argument("--stdin", action="store_true")
+    opts = parser.parse_args(argv)
+    paths = sys.stdin.read().splitlines() if opts.stdin else changed(opts.cwd, opts.base)
+    rules = repo_rules(opts.cwd)
+    risky, names = [], []
+    for path in sorted({p.strip() for p in paths if p.strip()}):
+        hit = classes(path, rules)
+        if hit:
+            risky.append(path)
+            names += [c for c in hit if c not in names]
+    if not risky:
+        return 0
+    shown = ", ".join(risky[:SHOWN]) + (f", +{len(risky) - SHOWN} more" if len(risky) > SHOWN else "")
+    order = [c for c in ("money", "credentials") if c in names] + sorted(c for c in names if c not in WORDS)
+    branch = git(opts.cwd, "branch", "--show-current") or git(opts.cwd, "rev-parse", "--short", "HEAD") or "<branch>"
+    print(f"slow read: {shown} - {', '.join(order)} - /walk {branch}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

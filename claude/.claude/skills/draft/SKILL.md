@@ -42,7 +42,7 @@ Read the rules file (`AGENTS.md`, `CLAUDE.md`), the code the prompt names, and `
 - **In scope** and **Out of scope**
 - **Constraints**: the repo rules and behavior that must not change
 - **Done when**: observable outcomes
-- **Open questions**, each with your recommended answer and its reason
+- **Open questions**, each with your recommended answer and its reason. Work that adds or changes a route, a stored record or a vendor call also asks each question that applies under Invariants in `/ftl` Orient 2a (`~/.claude/skills/ftl/SKILL.md`): who may write, what text a customer sees, what a retry does after a lost reply.
 
 Print it and end the turn. Loop until no question is open and the user says the spec is right. Each answer becomes a `## Decisions` bullet, stated as settled.
 

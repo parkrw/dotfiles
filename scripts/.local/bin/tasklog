@@ -22,7 +22,7 @@
 #   decide <plan> <text|-> [--by who --quote Q]
 #   show [plan] [--all] [--json] [--path]
 #   log <plan> [code] [--since date]
-#   flake add <test_id> [note] | list | rm <test_id> | match
+#   flake add <test_id> [note] | list | rm <test_id> | match [--seen]
 #   brief <plan> <code>
 #   gaps [plan]
 #   suite-run --started T --exit N [--ended --worktree --branch --head --cmd --wait-ms --log --new --known]
@@ -825,7 +825,7 @@ def cmd_flake(db, ctx, argv):
             raise Usage(f"no flake {test_id}")
         return ""
     if sub == "match":
-        args(rest)
+        with_seen = args(rest, flags=("seen",)).seen
         # A flake's test_id matches every red id that contains it, so one entry
         # covers a test whose id carries a line number or a parameter.
         flakes = [r["test_id"] for r in db.execute("SELECT test_id FROM flakes WHERE repo = ?", (ctx["repo"],))]
@@ -835,12 +835,16 @@ def cmd_flake(db, ctx, argv):
         with transaction(db):
             for test_id in ids:
                 hit = next((f for f in flakes if f in test_id), None)
-                if hit is not None:
-                    db.execute("UPDATE flakes SET seen = seen + 1, last_seen = ? WHERE repo = ? AND test_id = ?",
-                               (ts, ctx["repo"], hit))
-                out += f"{'NEW' if hit is None else 'KNOWN'} {test_id}\n"
+                if hit is None:
+                    out += f"NEW {test_id}\n"
+                    continue
+                db.execute("UPDATE flakes SET seen = seen + 1, last_seen = ? WHERE repo = ? AND test_id = ?",
+                           (ts, ctx["repo"], hit))
+                seen = db.execute("SELECT seen FROM flakes WHERE repo = ? AND test_id = ?",
+                                  (ctx["repo"], hit)).fetchone()["seen"]
+                out += f"KNOWN {str(seen) + ' ' if with_seen else ''}{test_id}\n"
         return out
-    raise Usage("flake add <test_id> [note] | list | rm <test_id> | match")
+    raise Usage("flake add <test_id> [note] | list | rm <test_id> | match [--seen]")
 
 
 def cmd_brief(db, ctx, argv):

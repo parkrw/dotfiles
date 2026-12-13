@@ -4,10 +4,13 @@
 # suite goes red.
 #
 #   suite npm test
+#   suite --shuffled npx vitest run test/a.test.js
 #
+# --shuffled reruns a green vitest command once more with --sequence.shuffle
+# --maxWorkers=2, in the same slot; the exit code is the first pass that fails.
 # The slots are SUITE_SLOTS, else ~/.config/suite/slots, else 1. The output is
 # teed to ~/.local/state/claude/suite/<ts>-<repo>-<pid>.log, failing test ids are
-# sorted by `tasklog flake match` into KNOWN RED and NEW RED, and the run is
+# sorted by `tasklog flake match` into KNOWN RED (with its sighting count) and NEW RED, and the run is
 # recorded in tasklog's suite_runs. The exit code is the command's own.
 import datetime
 import os
@@ -22,6 +25,7 @@ import time
 HOLDER_GRACE_S = 10
 REPORT_EVERY_S = 60
 TASKLOG = os.path.join(os.path.dirname(os.path.realpath(__file__)), "tasklog")
+SHUFFLE_FLAGS = ["--sequence.shuffle", "--maxWorkers=2"]
 
 
 class Interrupted(Exception):
@@ -162,15 +166,26 @@ def reds(log):
 
 
 def sort_reds(ids):
-    p = subprocess.run([TASKLOG, "flake", "match"], input="\n".join(ids) + "\n", capture_output=True, text=True)
+    p = subprocess.run([TASKLOG, "flake", "match", "--seen"], input="\n".join(ids) + "\n", capture_output=True,
+                       text=True)
     if p.returncode != 0:
-        return [("NEW", i) for i in ids]
-    return [tuple(line.split(" ", 1)) for line in p.stdout.splitlines()]
+        return [("NEW", i, None) for i in ids]
+    sorted_ids = []
+    for line in p.stdout.splitlines():
+        verdict, rest = line.split(" ", 1)
+        seen = None
+        if verdict == "KNOWN":
+            seen, rest = rest.split(" ", 1)
+        sorted_ids.append((verdict, rest, seen))
+    return sorted_ids
 
 
 def main(argv):
+    shuffled = argv[:1] == ["--shuffled"]
+    if shuffled:
+        argv = argv[1:]
     if not argv:
-        say("usage: suite <command>...")
+        say("usage: suite [--shuffled] <command>...")
         return 64
     locks = os.environ.get("SUITE_DIR") or os.path.expanduser("~/.local/state/claude/locks/suite")
     logs = os.environ.get("SUITE_LOG_DIR") or os.path.expanduser("~/.local/state/claude/suite")
@@ -210,16 +225,26 @@ def main(argv):
         started = utc_now()
         log = os.path.join(logs, f"{datetime.datetime.now():%Y%m%dT%H%M%S}-{repo}-{os.getpid()}.log")
         with open(log, "wb") as out:
-            try:
-                child = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            except OSError as e:
-                say(f"suite: {argv[0]}: {e.strerror}")
-                return 127
-            for chunk in iter(lambda: child.stdout.read1(65536), b""):
-                sys.stdout.buffer.write(chunk)
-                sys.stdout.buffer.flush()
-                out.write(chunk)
-            code = child.wait()
+            passes = [argv]
+            code = 0
+            while passes and code == 0:
+                this_pass = passes.pop(0)
+                try:
+                    child = subprocess.Popen(this_pass, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                except OSError as e:
+                    say(f"suite: {argv[0]}: {e.strerror}")
+                    return 127
+                for chunk in iter(lambda: child.stdout.read1(65536), b""):
+                    sys.stdout.buffer.write(chunk)
+                    sys.stdout.buffer.flush()
+                    out.write(chunk)
+                code = child.wait()
+                if shuffled and this_pass is argv and code == 0:
+                    if any("vitest" in a for a in argv):
+                        say("suite: shuffled pass, " + " ".join(SHUFFLE_FLAGS))
+                        passes.append(argv + SHUFFLE_FLAGS)
+                    else:
+                        say("suite: no shuffled pass, the command names no vitest")
         ended = utc_now()
     except Interrupted as e:
         if child and child.poll() is None:
@@ -236,8 +261,8 @@ def main(argv):
     new = known = 0
     try:
         ids = reds(log)
-        for verdict, test_id in sort_reds(ids) if ids else []:
-            print(f"{verdict} RED {test_id}")
+        for verdict, test_id, seen in sort_reds(ids) if ids else []:
+            print(f"{verdict} RED {test_id}" + (f" (seen {seen})" if seen else ""))
             if verdict == "KNOWN":
                 known += 1
             else:
