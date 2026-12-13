@@ -32,6 +32,10 @@
 #     touch repo settings, access,
 #     releases, workflows, secrets
 #     or credentials                -> ask (default), deny (.claude-remote-off)
+#   gh writes to an issue (gh issue
+#     create, edit, comment, close …,
+#     or gh api on /issues or an
+#     Issue graphql mutation)        -> ask (default), deny (.claude-remote-off)
 #   gh pr create/edit whose title is
 #     not the branch's changelog.d
 #     fragment line (≤50), in a repo
@@ -305,14 +309,15 @@ gh_api_dangerous(){ # $1 = args after gh, starting with api
   local method
   method=$(gh_api_words "$1" | sed -n 's/^M //p' | tail -1 | tr '[:lower:]' '[:upper:]')
   [[ -n "$method" && ! "$method" =~ ^(GET|POST|PATCH|PUT)$ ]] && return 0
+  echo "$cmd_no_prose" | grep -Eq '/issues([/[:space:]"'"'"'?]|$)' && return 0
   echo "$cmd_no_prose" | grep -Eq "(^|[[:space:]\"'])/?repos/[^/[:space:]\"']+/[^/[:space:]\"']+/?([\"'[:space:]]|\$)|/transfer\b|/collaborators|/invitations|/keys\b|/hooks\b|/secrets|/variables|/rulesets|/protection|/environments|/actions/permissions" && return 0
   echo "$cmd_no_prose" | grep -Eqi '\bmutation\b' \
-    && echo "$cmd_no_prose" | grep -Eq '\b(delete|archive|unarchive|transfer)[A-Z]|updateRepository|DeployKey|Collaborator|BranchProtection|Ruleset'
+    && echo "$cmd_no_prose" | grep -Eq '\b(delete|archive|unarchive|transfer)[A-Z]|updateRepository|DeployKey|Collaborator|BranchProtection|Ruleset|[a-z]Issue\b'
 }
 
-# A gh write is allowed unless it deletes, archives, transfers or renames,
-# changes repo settings, publishes a repo, gist, release or workflow run,
-# approves a PR, or touches credentials, secrets or extensions. Merging is
+# A gh write is allowed unless it writes to an issue, deletes, archives,
+# transfers or renames, changes repo settings, publishes a repo, gist, release
+# or workflow run, approves a PR, or touches credentials, secrets or extensions. Merging is
 # judged on its own below.
 gh_write_ok(){ # $1 = args after gh
   local sub act
@@ -321,7 +326,8 @@ gh_write_ok(){ # $1 = args after gh
   case "$sub $act" in
     "pr merge"|"pr update-branch"|"repo sync"|"repo edit") return 1 ;;
     "pr close")                   ! has_opt "$1" '-d|--delete-branch' ;;
-    "pr comment"|"issue comment") ! has_opt "$1" '--delete-last' ;;
+    "pr comment")                 ! has_opt "$1" '--delete-last' ;;
+    issue\ *)                     return 1 ;;
     "pr review")                  ! has_opt "$1" '-a|--approve' ;;
     "pr checkout")                ! has_opt "$1" '-f|--force' ;;
     "repo create")                ! has_opt "$1" '--public' ;;
@@ -957,7 +963,7 @@ fi
 # Every deny is above this point, so asking here cannot mask one.
 [[ "$risk" == protected ]] && emit ask "Writes into or removes from .git, the Claude hooks or settings, git's global hooks, or a gate marker — needs approval."
 seg_extra_gh=1
-gh_reads_only || emit ask "gh write that deletes, archives, transfers, publishes, approves, or touches repo settings, access, releases, workflows or credentials — needs approval."
+gh_reads_only || emit ask "gh write that writes to an issue, deletes, archives, transfers, publishes, approves, or touches repo settings, access, releases, workflows or credentials — needs approval."
 
 # ── local git writes ──
 #
