@@ -15,33 +15,11 @@ New scripts are Python 3, standard library only, written to run on 3.9 (macOS's 
 
 Each top-level directory (`nvim/`, `tmux/`, `zsh/`, `omz/`, `git/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`) is a **GNU Stow package** whose internal path mirrors where it lands under `$HOME`. For example `nvim/.config/nvim/init.lua` is deployed to `~/.config/nvim/init.lua`. `docs/` is documentation, not a package. `bin/` holds a `gh` shim, installed by hand per its header, that blocks `gh` writes (`gh pr create` too) in Claude Code sessions.
 
-Deploy by symlinking a package into `$HOME` from the repo root:
-
-```bash
-stow nvim         # symlinks nvim/.config/nvim       -> ~/.config/nvim
-stow tmux         # symlinks tmux/.config/tmux       -> ~/.config/tmux
-stow zsh          # symlinks zsh/.zshrc, .p10k.zsh, .zprofile -> ~/
-stow omz          # symlinks omz/.oh-my-zsh/custom/*.zsh -> ~/.oh-my-zsh/custom/
-stow git          # symlinks git/.config/git/hooks/* -> ~/.config/git/hooks/
-stow scripts      # symlinks scripts/.local/bin/*    -> ~/.local/bin/
-stow markdownlint # symlinks markdownlint/.markdownlint.json -> ~/.markdownlint.json
-stow claude       # symlinks claude/.claude/*        -> ~/.claude/
-stow codex        # symlinks codex/.codex/*         -> ~/.codex/
-stow karabiner    # symlinks karabiner/.config/karabiner -> ~/.config/karabiner
-stow -D nvim      # un-deploy (remove symlinks)
-```
-
-The deployed files in `$HOME` are symlinks back into this repo, so editing a file here edits the live config.
+`stow <pkg>` deploys a package from the repo root and `stow -D <pkg>` removes it. The deployed files are symlinks back into this repo, so editing a file here edits the live config.
 
 ## Neovim (`nvim/.config/nvim/`)
 
-Built on **LazyVim**; `lua/config/lazy.lua` is the entry point. Config in `lua/config/` layers on top of LazyVim defaults rather than replacing them; specs in `lua/plugins/*.lua` are **merged** with LazyVim's. To extend a list option (e.g. `ensure_installed`), use the `opts = function(_, opts)` form and `vim.list_extend`; see `lsp.lua` and `proto.lua` for the pattern.
-
-Notable: custom keymaps use `s`-prefixed window commands and `t`-prefixed Telescope pickers (`editor.lua`, `keymaps.lua`); `pwilliams/discipline.lua` rate-limits repeated `hjkl`. Prettier only runs in repos that have their own Prettier config (`vim.g.lazyvim_prettier_needs_config = true` in `options.lua`).
-
-`lazy-lock.json` is gitignored — the plugin lockfile is intentionally not tracked.
-
-`selene` and `luacheck` are available for linting Lua, but only inside Neovim — they're installed via Mason, not on PATH.
+Built on **LazyVim**: specs in `lua/plugins/*.lua` are **merged** with LazyVim's, so extend a list option (e.g. `ensure_installed`) with the `opts = function(_, opts)` form and `vim.list_extend`, as `lsp.lua` and `proto.lua` do. Prettier runs only in repos with their own Prettier config. `selene` and `luacheck` come from Mason and run only inside Neovim, not on PATH.
 
 ## Scripts (`scripts/.local/bin/`)
 
@@ -57,14 +35,14 @@ Notable: custom keymaps use `s`-prefixed window commands and `t`-prefixed Telesc
 - `diff-uncovered` — changed lines no test ran, per istanbul reports.
 - `wt-sweep` — removes merged worktrees and branches.
 - `suite` — runs a full test suite in one of N machine-wide slots. Tests: `python3 scripts/.local/bin/test_suite.py`, `python3 claude/.claude/hooks/scripts/test_suite_gate.py`.
-- `tasklog` — a sqlite log of plans, rows, events, decisions and flakes per work context; `/fan`'s task table, adopting the repo's open plan by default. `worklog` and `vanlog` are tracked symlinks to it. DBs live in `${TASKLOG_DIR:-~/.local/state/claude/tasks}`. `help` or no arguments print usage before any repo check or DB open. `--ref` matches headings as whole words outside fenced code. `newchat` writes the `progress` events `brief` prints. `rename-plans.sh` carries a renamed plan file's path in every log. As core's `apps/api/src/db.js`: writes open a writer that sets WAL and migrates, reads a read-only reader that first migrates an older DB. Tests: `python3 scripts/.local/bin/test_tasklog.py`.
+- `tasklog` — a sqlite log of plans, rows, events, decisions and flakes per work context, and `/fan`'s task table. `worklog` and `vanlog` are tracked symlinks to it. Tests: `python3 scripts/.local/bin/test_tasklog.py`.
 - `reqd` — a gitignored symlink putting `~/Developments/progrums/reqd/reqd` on PATH.
 
 Installers writing to `~/.local/bin` land here, ignored and never committed: Claude Code's `claude` symlink and Postman CLI's `lib/`.
 
 ## Claude Code (`claude/.claude/`)
 
-`~/.claude/` is a real directory of machine state, so Stow **folds**: only `CLAUDE.md`, `settings.json`, `keybindings.json`, `statusline-command.sh`, `extra-system-prompt.txt`, `rules/`, `skills/`, `hooks/README.md` and `hooks/scripts/` become symlinks. Everything else there (`projects/`, `sessions/`, `history.jsonl`, caches, `plugins/`, `review-ledger/`, `hooks/logs/`, `hooks/.rename-plans-since`) stays real and untracked. `settings.local.json` is never stowed.
+`~/.claude/` and `~/.claude/hooks/` are real directories of machine state, so Stow **folds**: what `claude/.claude/` and `claude/.claude/hooks/` hold becomes symlinks inside them, and everything else there stays real and untracked. `settings.local.json` is never stowed.
 
 - `CLAUDE.md` holds the global instructions; `codex/.codex/AGENTS.md` is a symlink to it.
 - `skills/shared/` holds reference docs that skills read by path; without a `SKILL.md` it is **not** a skill.
@@ -72,7 +50,7 @@ Installers writing to `~/.local/bin` land here, ignored and never committed: Cla
 
 ## Codex (`codex/.codex/`)
 
-`~/.codex/` folds the same way: only `config.toml`, `AGENTS.md` and `rules/default.rules` become symlinks. Everything else there (`auth.json`, `installation_id`, sqlite DBs, logs, `sessions/`, `history.jsonl`, caches, memories, worktrees, shell snapshots, temporary files, and automation reports) stays real and untracked.
+`~/.codex/` and `~/.codex/rules/` fold the same way.
 
 ## Karabiner-Elements (`karabiner/.config/karabiner/`)
 
