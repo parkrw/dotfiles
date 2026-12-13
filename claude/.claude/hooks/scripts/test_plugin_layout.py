@@ -74,6 +74,13 @@ class PluginLayout(unittest.TestCase):
                 path = cmd.replace('"', "").replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN)
                 self.assertTrue(os.access(path, os.X_OK), path)
 
+    def test_every_link_in_the_plugin_resolves(self):
+        for root, dirs, files in os.walk(PLUGIN):
+            for name in dirs + files:
+                path = os.path.join(root, name)
+                with self.subTest(path=path):
+                    self.assertTrue(os.path.exists(path), path)
+
     def test_claude_review_finds_review_branch_beside_it_in_the_plugin(self):
         with open(os.path.join(self.repo, "f.txt"), "w") as f:
             f.write("x\n")
