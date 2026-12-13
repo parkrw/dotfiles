@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Tests for suite: the machine-wide slot lock, exit codes, and the KNOWN/NEW
 # red summary. SUITE_DIR, SUITE_LOG_DIR and TASKLOG_DIR keep every lock, log
-# and DB in a temp dir.
+# and DB in a temp dir; TASKLOG_CONFIG names a work log written there.
 #
 #   python3 scripts/.local/bin/test_suite.py
 import os
@@ -28,7 +28,7 @@ class Case(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.core = os.path.realpath(os.path.join(cls.tmp.name, "core"))
         git("init", "-q", "-b", "main", cls.core)
-        git("-C", cls.core, "remote", "add", "origin", "https://github.com/Acme-io/core.git")
+        git("-C", cls.core, "remote", "add", "origin", "https://github.com/acme-co/core.git")
         git("-C", cls.core, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init")
 
     @classmethod
@@ -42,7 +42,10 @@ class Case(unittest.TestCase):
         self.locks = os.path.join(self.dir, "locks")
         self.logs = os.path.join(self.dir, "logs")
         self.env = dict(os.environ, SUITE_DIR=self.locks, SUITE_LOG_DIR=self.logs,
-                        TASKLOG_DIR=os.path.join(self.dir, "db"), SUITE_SLOTS="1")
+                        TASKLOG_DIR=os.path.join(self.dir, "db"), SUITE_SLOTS="1",
+                        TASKLOG_CONFIG=os.path.join(self.dir, "logs.json"))
+        with open(self.env["TASKLOG_CONFIG"], "w") as f:
+            f.write('{"work": ["github.com/acme-co/*"]}')
         self.slot = os.path.join(self.locks, "slot-0")
 
     def start(self, *argv, cwd=None, env=None, **kw):
@@ -217,7 +220,7 @@ class Reds(Case):
         self.cat = ("sh", "-c", f"cat '{self.fixture}'; exit 1")
 
     def test_reds_are_sorted_against_the_flake_registry_and_recorded(self):
-        subprocess.run([os.path.join(BIN, "worklog"), "flake", "add", "chart-math > pointGrid"], cwd=self.core,
+        subprocess.run([os.path.join(BIN, "tasklog"), "flake", "add", "chart-math > pointGrid"], cwd=self.core,
                        env=self.env, check=True, capture_output=True)
         code, out = self.suite(*self.cat)
         self.assertIn("KNOWN RED test/chart-math.test.js > chart-math > pointGrid spreads points (seen 1)\n", out)
