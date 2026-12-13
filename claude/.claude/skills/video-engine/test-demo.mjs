@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SOUNDS } from './audio.mjs'
+import { SOUNDS, plan } from './audio.mjs'
 
 const DEMO = join(dirname(fileURLToPath(import.meta.url)), 'demo.mjs')
 const WIDTH = 320
@@ -361,7 +361,7 @@ test('score ends each break on its snare roll, whatever the break\'s length', ()
   }
 })
 
-for (const style of ['house', 'funk', 'deep'])
+for (const style of ['house', 'funk', 'deep', 'halftime'])
   test(`the ${style} style keeps out the sounds that sting or swoosh`, () => {
     const dir = fresh()
     const roles = Object.keys(JSON.parse(readFileSync(join(dirname(DEMO), `${style}.json`), 'utf8')).roles)
@@ -397,10 +397,33 @@ test('score --style deep swells from its drone, holds the kick until the groove\
   assert.ok(level.rise > level.drone + 2 && level.carry > level.rise + 1, JSON.stringify(level))
 })
 
+test('score --style halftime keeps its kick to beats 1 and 3 with a pickup, leaves one kick under the typing, plays the melody in the hook alone, and climbs from a quiet open to the drop', () => {
+  const dir = fresh()
+  ok('score', dir, '--style', 'halftime', '--sections', 'open:3,rise:6,type:3,build:3,drop:8,hook:8,theme:6,tail:5')
+  const { bpm, sections } = audio(dir)
+  assert.equal(bpm, 128)
+  const score = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+  const kick = score.tracks.find((track) => track.name === 'kick')
+  const beats = (section) => kick.patterns[kick.play[section]].notes.map(([at]) => at % 4)
+  assert.deepEqual([...new Set(['rise', 'drop', 'hook', 'theme'].flatMap(beats))].sort(), [0, 2, 3.5])
+  assert.deepEqual(kick.patterns[kick.play.type].notes.map(([at]) => at), [0])
+  assert.deepEqual(Object.keys(score.tracks.find((track) => track.name === 'lead').play), ['hook'])
+  const level = Object.fromEntries(sections.map((section) => [section.name, section.level]))
+  assert.ok(level.rise > level.open + 5 && level.drop > level.rise + 3 && level.drop > level.tail + 4, JSON.stringify(level))
+})
+
+test('a cue keeps its variation when another is added after it, and loses it when one is put before it', () => {
+  const key = { sound: 'key', at: 1, repeat: 4, every: 0.1 }
+  const extra = { sound: 'riser', at: 3 }
+  const vary = (sfx) => plan({ bpm: 120, sfx }).sfx.filter((cue) => cue.sound === 'key').map((cue) => cue.vary)
+  assert.deepEqual(vary([key, extra]), vary([key]))
+  assert.notDeepEqual(vary([extra, key]), vary([key]))
+})
+
 test('score refuses a style it does not hold, and a role from the other style', () => {
   const unknown = demo('score', fresh(), '--style', 'polka', '--sections', 'intro:2')
   assert.equal(unknown.status, 2)
-  assert.match(unknown.stderr, /--style takes house or funk or deep, not "polka"/)
+  assert.match(unknown.stderr, /--style takes house or funk or deep or halftime, not "polka"/)
   const crossed = demo('score', fresh(), '--style', 'funk', '--sections', 'tail:2')
   assert.equal(crossed.status, 2)
   assert.match(crossed.stderr, /funk roles:/)
