@@ -156,8 +156,24 @@ class State(Case):
         self.seed()
         out = self.ok("show", "platform-overview")
         self.assertRegex(out, r"(?m)^plan +code +state +issue +est +run +pr +branch +head +updated +subject$")
-        self.assertRegex(out, r"(?m)^platform-overview +P5 +ready +opus/xhigh +412 +overview-p5 +abc123def456 +"
+        self.assertRegex(out, r"(?m)^platform-overview +P5 +ready +opus/high +412 +overview-p5 +abc123def456 +"
                               r"\d{4}-\d\d-\d\dT\d\d:\d\d +web: glance row$")
+
+    def test_a_row_runs_at_high_whatever_its_size(self):
+        self.plan("platform-overview")
+        for code, est in [("P2", ()), ("P3", ("--est", "S")), ("P4", ("--est", "M")), ("P6", ("--est", "L"))]:
+            self.row("platform-overview", code, "planned", *est)
+        runs = {r["code"]: (r["model"], r["effort"]) for r in json.loads(self.ok("show", "--json"))}
+        self.assertEqual(set(runs.values()), {("opus", "high")})
+
+    def test_a_set_effort_holds_until_set_again(self):
+        self.plan("platform-overview")
+        self.row("platform-overview", "P5", "planned", "--est", "S", "--effort", "xhigh")
+        self.ok("state", "platform-overview", "P5", "building", "--est", "L", "--branch", "p5")
+        effort = lambda: json.loads(self.ok("show", "--json"))[0]["effort"]
+        self.assertEqual(effort(), "xhigh")
+        self.ok("state", "platform-overview", "P5", "building", "--effort", "high")
+        self.assertEqual(effort(), "high")
 
     def test_path_prints_only_with_the_flag(self):
         self.seed()
@@ -486,6 +502,7 @@ class Import(Case):
             (DRAFT.replace("- owns: src/ui/session/**\n", ""), "T2: owns must name the globs it writes"),
             (DRAFT.split("### T2 brief")[0], "T2: no ### T2 brief under ## Briefs"),
             (DRAFT.replace("Done when: the banner", "Then the banner"), "T2: its brief has no Done when line"),
+            (DRAFT.replace("- deps: T1", "- deps: T1\n- effort: max"), "T2: effort must be one of high|xhigh"),
             (DRAFT.replace("- deps: T1", "- deps: T9"), "T2: deps names T9, no row of this plan"),
             (DRAFT.replace("- deps: T1", "- deps: T2"), "T2: deps names T2, itself"),
             (DRAFT.replace("- deps: -", "- deps: T2"), "deps cycle: T1 -> T2 -> T1"),
@@ -498,6 +515,15 @@ class Import(Case):
                 self.draft(broken)
                 self.assertIn(want, self.fails(1, "plan", "import", "tok", "--path", "DRAFT.md"))
                 self.assertEqual(self.counts(), [0, 0, 0, 0])
+
+    def test_an_effort_line_sets_the_run_and_its_absence_runs_high(self):
+        self.draft(DRAFT.replace("- deps: T1", "- deps: T1\n- effort: xhigh"))
+        self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.assertEqual({c: r["effort"] for c, r in self.rows().items()}, {"T1": "high", "T2": "xhigh"})
+        self.draft()
+        out = self.ok("plan", "import", "tok", "--path", "DRAFT.md")
+        self.assertEqual(re.findall(r"(?m)^T\d +(\w+)", out), ["same", "update"])
+        self.assertEqual(self.rows()["T2"]["effort"], "high")
 
     def test_a_row_past_planned_refuses_the_import(self):
         self.draft()
