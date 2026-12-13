@@ -44,6 +44,13 @@ check "cd main && commit denied (no miss)"       "$T/repoB" "cd $T/repoA && git 
 check "a push with a substitution defers"        "$T/repoB" 'git status && git push $(echo origin)'  defer
 check "reads alone stay allowed"                 "$T/repoB" 'git status && git log -3 | head -1'      allow
 
+# Every checkout shape runs, including those that overwrite uncommitted edits.
+check "checkout of a path allowed"               "$T/repoB" 'git checkout f.txt'                       allow
+check "checkout -- path allowed"                 "$T/repoB" 'git checkout -- f.txt'                    allow
+check "checkout of a path from a commit allowed" "$T/repoB" 'git checkout HEAD~1 -- f.txt'             allow
+check "checkout --force allowed"                 "$T/repoB" 'git checkout -f main'                     allow
+check "checkout -p allowed"                      "$T/repoB" 'git checkout -p'                          allow
+
 # Worktrees are local writes; only a forced removal, which discards the
 # worktree's uncommitted work, asks. The empty bare origin answers ls-remote
 # with exit 2 (no such branch).
