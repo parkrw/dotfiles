@@ -187,17 +187,22 @@ def unique_keys(pairs):
 def load_logs(db_dir):
     path = os.environ.get("TASKLOG_CONFIG") or os.path.expanduser(CONFIG)
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             text = f.read()
     except FileNotFoundError:
-        others = sorted(f for f in os.listdir(db_dir) if f.endswith(".db") and f != f"{DEFAULT_LOG}.db") \
-            if os.path.isdir(db_dir) else []
+        try:
+            others = sorted(f for f in os.listdir(db_dir) if f.endswith(".db") and f != f"{DEFAULT_LOG}.db") \
+                if os.path.isdir(db_dir) else []
+        except OSError as e:
+            raise BadConfig(f"{path} is missing and {db_dir} cannot be listed: {e.strerror}")
         if others:
             raise BadConfig(f"{path} is missing and {db_dir} holds {', '.join(others)}: "
                             f"name their logs in {path}")
         return {DEFAULT_LOG: None}
     except OSError as e:
         raise BadConfig(f"{path}: {e.strerror}")
+    except UnicodeDecodeError as e:
+        raise BadConfig(f"{path}: {e}")
     try:
         logs = json.loads(text, object_pairs_hook=unique_keys)
     except ValueError as e:
