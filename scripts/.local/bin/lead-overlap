@@ -97,11 +97,11 @@ def main(argv):
     parser.add_argument("--json", action="store_true")
     opts = parser.parse_args(argv)
 
-    mine = opts.me or re.escape(git(opts.cwd, "config", "user.name").strip())
-    if not mine:
+    who = opts.me or git(opts.cwd, "config", "user.name").strip()
+    if not who:
         print("lead-overlap: no --me and git has no user.name", file=sys.stderr)
         return 64
-    me = re.compile(mine, re.I)
+    me = re.compile(opts.me or re.escape(who), re.I)
     if not git(opts.cwd, "rev-parse", "--verify", "--quiet", opts.ref):
         print(f"lead-overlap: no ref {opts.ref} in {opts.cwd}", file=sys.stderr)
         return 1
@@ -119,7 +119,7 @@ def main(argv):
         return 0
     hits = sorted((c for c in measured if c["mine"]), key=lambda c: (-c["src"], -c["mine"]))
     print(f"lead-overlap: {len(measured)} commits by {opts.lead} since {opts.since}; {len(hits)} rewrote lines of "
-          f"{mine} ({sum(c['mine'] for c in hits)} of {sum(c['old'] for c in measured)} lines)")
+          f"{who} ({sum(c['mine'] for c in hits)} of {sum(c['old'] for c in measured)} lines)")
     for c in hits[:opts.top]:
         print(f"{c['sha'][:12]} {c['date']} src={c['src']} test={c['test']} doc={c['doc']} | {c['subject']}")
         for f in sorted(c["files"], key=lambda f: -f["mine"])[:3]:
