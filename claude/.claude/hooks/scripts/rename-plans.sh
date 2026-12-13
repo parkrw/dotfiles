@@ -7,7 +7,7 @@
 # file was created at install time, so the pre-existing baworklog is left
 # alone ("going forward" only). Idempotent: a file already matching its
 # heading slug is skipped.
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 check_disabled
 
 PLANS_DIR="$HOME/.claude/plans"

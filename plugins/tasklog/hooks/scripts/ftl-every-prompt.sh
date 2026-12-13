@@ -1,0 +1,1 @@
+../../../../claude/.claude/hooks/scripts/ftl-every-prompt.sh

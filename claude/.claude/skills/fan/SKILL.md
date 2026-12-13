@@ -285,7 +285,7 @@ Every row `merged` or `dropped` (`tasklog show $PLAN` prints none): move `plan.m
 
 ## Decision point
 
-When § Run stops, and at close: route via `~/.claude/skills/shared/next-command.md` and emit exactly one `Next:` block.
+When § Run stops, and at close: route via `${CLAUDE_SKILL_DIR}/../shared/next-command.md` and emit exactly one `Next:` block.
 
 ## Context budget
 

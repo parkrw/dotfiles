@@ -2,7 +2,7 @@
 # turn-reminder.sh — UserPromptSubmit. Injects the per-turn discipline reminder
 # (conciseness + CLAUDE.md compliance + priority order) as additionalContext.
 # Per-script kill switch: touch ~/.claude/hooks/.no-turn-reminder
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq

@@ -6,8 +6,8 @@
 #
 # Fails OPEN (silent): if the base branch can't be determined, no suggestion.
 # Kill switch: touch ~/.claude/hooks/.no-pr-size-gate
-source "$HOME/.claude/hooks/scripts/common.sh"
-source "$HOME/.claude/hooks/scripts/pr-size-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/pr-size-lib.sh"
 
 check_disabled
 require_jq

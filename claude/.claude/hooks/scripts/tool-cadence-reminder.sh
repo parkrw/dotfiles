@@ -5,7 +5,7 @@
 # Parallel tool calls can race the counter — worst case a reminder fires one
 # call early/late, which is harmless, so no locking.
 # Per-script kill switch: touch ~/.claude/hooks/.no-tool-cadence-reminder
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq

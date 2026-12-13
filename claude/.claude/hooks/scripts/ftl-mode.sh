@@ -5,7 +5,7 @@
 # expands without a Skill tool call, and a Skill call by Claude never expands
 # a prompt.
 # Kill switch: ~/.claude/hooks/.no-ftl-mode
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq

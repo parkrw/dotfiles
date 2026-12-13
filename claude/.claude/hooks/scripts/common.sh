@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # common.sh — Shared functions for all hook scripts
 # Source this at the top of every hook script:
-#   source "$HOME/.claude/hooks/scripts/common.sh"
+#   source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 set -euo pipefail
 
