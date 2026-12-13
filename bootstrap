@@ -1,0 +1,218 @@
+#!/usr/bin/env -S python3 -I
+# bootstrap — check a machine's prerequisites for these dotfiles and stow packages.
+#
+#   ./bootstrap --check [<pkg>...]   one ok, missing or wrong line per check; exit 0 when all are ok
+#   ./bootstrap <pkg>...             the same checks, then stow -t "$HOME" <pkg>... from this directory
+#
+# Installs nothing: a missing tool's line names the command that installs it.
+# The packages are the ten Stow directories AGENTS.md names; --check alone
+# covers all of them, and stow, git, jq and python3 >= 3.9 are always checked.
+#
+# A stow is refused (exit 1, stow never runs) while a directory it would fold
+# into the repo is absent or a symlink: ~/.claude, ~/.codex, ~/.oh-my-zsh,
+# ~/.config, ~/.config/git and ~/.local must be real directories, because
+# Stow links a missing directory whole and the app's state then lands in git.
+# karabiner is the reverse: ~/.config/karabiner must be absent or already this
+# repo's link, since that package deploys as a whole-directory symlink. The
+# git package's core.hooksPath and ~/.config/git/ignore lines are reported and
+# fail --check but never block its stow. An unknown package exits 2.
+#
+# HOME and PATH come from the environment; git reads GIT_CONFIG_GLOBAL.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+REPO = os.path.dirname(os.path.realpath(__file__))
+PACKAGES = ["claude", "codex", "git", "karabiner", "markdownlint", "nvim", "omz", "scripts", "tmux", "zsh"]
+BASE = ["stow", "git", "jq", "python3"]
+TOOLS = {
+    "claude": ["claude", "gh", "node"],
+    "codex": ["codex"],
+    "nvim": ["nvim"],
+    "omz": ["zsh"],
+    "scripts": ["gh", "node"],
+    "tmux": ["tmux"],
+    "zsh": ["zsh"],
+}
+INSTALL = {
+    "stow": "brew install stow",
+    "git": "brew install git",
+    "jq": "brew install jq",
+    "python3": "brew install python",
+    "tmux": "brew install tmux",
+    "nvim": "brew install neovim",
+    "zsh": "brew install zsh",
+    "claude": "brew install --cask claude-code",
+    "codex": "brew install --cask codex",
+    "gh": "brew install gh",
+    "node": "brew install node",
+}
+CREATE = {
+    ".claude": "run claude once to create it",
+    ".codex": "run codex once to create it",
+    ".oh-my-zsh": 'sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"',
+    ".config": "mkdir ~/.config",
+    ".config/git": "mkdir -p ~/.config/git",
+    ".local": "mkdir ~/.local",
+}
+REAL_DIRS = {
+    "claude": [".claude"],
+    "codex": [".codex"],
+    "git": [".config", ".config/git"],
+    "karabiner": [".config"],
+    "nvim": [".config"],
+    "omz": [".oh-my-zsh"],
+    "scripts": [".local"],
+    "tmux": [".config"],
+}
+HOOKS = ".config/git/hooks"
+IGNORE = ".config/git/ignore"
+MARKERS = [".claude-remote-off", ".claude-merge-off", ".claude-ftl"]
+USAGE = "usage: bootstrap --check [<pkg>...] | bootstrap <pkg>...\npackages: " + " ".join(PACKAGES)
+
+
+class Check:
+    def __init__(self, status, subject, fix="", blocks=False):
+        self.status, self.subject, self.fix, self.blocks = status, subject, fix, blocks
+
+    def line(self):
+        return f"{self.status:<7} {self.subject}" + (f" - {self.fix}" if self.fix else "")
+
+
+def home():
+    return os.path.expanduser("~")
+
+
+def command(name):
+    if shutil.which(name):
+        return Check("ok", name)
+    return Check("missing", name, INSTALL[name])
+
+
+def python3():
+    subject = "python3 >= 3.9"
+    exe = shutil.which("python3")
+    version = ""
+    if exe:
+        try:
+            out = subprocess.run([exe, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
+                                 capture_output=True, text=True, timeout=30).stdout
+            version = out.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    m = re.fullmatch(r"(\d+)\.(\d+)", version)
+    if m and (int(m.group(1)), int(m.group(2))) >= (3, 9):
+        return Check("ok", f"{subject} ({version})")
+    found = f"found {version}; " if version else ""
+    return Check("missing", subject, found + INSTALL["python3"])
+
+
+def real_dir(rel):
+    path = os.path.join(home(), rel)
+    subject = f"~/{rel} is a real directory"
+    if os.path.islink(path):
+        return Check("wrong", subject, f"it is a symlink: rm ~/{rel}, then {CREATE[rel]}", True)
+    if os.path.isdir(path):
+        return Check("ok", subject)
+    if os.path.exists(path):
+        return Check("wrong", subject, f"it is a file: move it aside, then {CREATE[rel]}", True)
+    return Check("wrong", subject, f"it is absent: {CREATE[rel]}", True)
+
+
+def karabiner():
+    rel = ".config/karabiner"
+    path = os.path.join(home(), rel)
+    subject = f"~/{rel} is absent or this repo's link"
+    own = os.path.join(REPO, "karabiner", rel)
+    if os.path.islink(path):
+        if os.path.realpath(path) == os.path.realpath(own):
+            return Check("ok", subject)
+        return Check("wrong", subject, f"it links to {os.readlink(path)}: rm ~/{rel}", True)
+    if os.path.lexists(path):
+        return Check("wrong", subject, f"it is a real directory: mv ~/{rel} ~/{rel}.bak", True)
+    return Check("ok", subject)
+
+
+def hooks_path():
+    subject = f"core.hooksPath is ~/{HOOKS}"
+    fix = f"git config --global core.hooksPath ~/{HOOKS}"
+    if not shutil.which("git"):
+        return Check("missing", subject, "install git first")
+    value = subprocess.run(["git", "config", "--global", "--get", "core.hooksPath"],
+                           capture_output=True, text=True).stdout.strip()
+    if not value:
+        return Check("missing", subject, fix)
+    want = os.path.join(home(), HOOKS)
+    if os.path.normpath(os.path.expanduser(value)) == want:
+        return Check("ok", subject)
+    return Check("wrong", subject, f"it is {value}: {fix}")
+
+
+def ignore_markers():
+    subject = f"~/{IGNORE} holds " + " ".join(MARKERS)
+    try:
+        with open(os.path.join(home(), IGNORE)) as f:
+            have = {line.strip() for line in f}
+    except OSError:
+        have = set()
+    lacking = [m for m in MARKERS if m not in have]
+    if not lacking:
+        return Check("ok", subject)
+    return Check("missing", subject, f"printf '%s\\n' {' '.join(lacking)} >> ~/{IGNORE}")
+
+
+def checks(packages):
+    out, seen = [], set()
+
+    def add(key, make):
+        if key not in seen:
+            seen.add(key)
+            out.append(make())
+
+    for name in BASE:
+        add(name, python3 if name == "python3" else (lambda n=name: command(n)))
+    for pkg in packages:
+        for name in TOOLS.get(pkg, []):
+            add(name, lambda n=name: command(n))
+        for rel in REAL_DIRS.get(pkg, []):
+            add(rel, lambda r=rel: real_dir(r))
+        if pkg == "karabiner":
+            add("karabiner", karabiner)
+        if pkg == "git":
+            add("hooksPath", hooks_path)
+            add("ignore", ignore_markers)
+    return out
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(USAGE)
+        return 0
+    check = "--check" in argv
+    names = [a for a in argv if a != "--check"]
+    unknown = [n for n in names if n not in PACKAGES]
+    if unknown or not (check or names):
+        if unknown:
+            print("unknown package: " + " ".join(unknown), file=sys.stderr)
+        print(USAGE, file=sys.stderr)
+        return 2
+    packages = list(dict.fromkeys(names)) or (PACKAGES if check else [])
+    results = checks(packages)
+    for r in results:
+        print(r.line())
+    if check:
+        return 0 if all(r.status == "ok" for r in results) else 1
+    blocked = [r for r in results if r.blocks and r.status != "ok"]
+    no_stow = not shutil.which("stow")
+    if blocked or no_stow:
+        sys.stdout.flush()
+        print("not stowing: fix the " + ("wrong" if blocked else "stow") + " line above first", file=sys.stderr)
+        return 1
+    sys.stdout.flush()
+    return subprocess.run(["stow", "-t", home(), *packages], cwd=REPO).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
