@@ -38,6 +38,7 @@ class Case(unittest.TestCase):
             ("web", "https://github.com/Acme-io/web"),
             ("van", "https://github.com/parkrw/vanillin.git"),
             ("other", "https://github.com/parkrw/gorag.git"),
+            ("dot", "https://github.com/parkrw/dotfiles.git"),
             ("noorigin", None),
         ]:
             path = os.path.join(cls.tmp.name, name)
@@ -181,6 +182,7 @@ class Config(Case):
                 path = self.config(text, f"bad{i}.json")
                 err = self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": path})
                 self.assertIn(path, err)
+                self.fails(2, "plan", "list", tool="tasklog", repo="noorigin", env={"TASKLOG_CONFIG": path})
                 self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
 
     def test_an_unreadable_config_refuses(self):
@@ -204,8 +206,9 @@ class Config(Case):
         tracked = os.path.join(BIN, "..", "..", ".config", "tasklog", "logs.json")
         self.ok("plan", "list", tool="tasklog", env={"TASKLOG_CONFIG": tracked})
         self.ok("plan", "list", tool="tasklog", repo="van", env={"TASKLOG_CONFIG": tracked})
+        self.ok("plan", "list", tool="tasklog", repo="dot", env={"TASKLOG_CONFIG": tracked})
         self.fails(2, "plan", "list", tool="tasklog", repo="other", env={"TASKLOG_CONFIG": tracked})
-        self.assertEqual(self.dbs(), ["work.db", "van.db"])
+        self.assertEqual(self.dbs(), ["work.db", "dot.db", "van.db"])
 
 
 class State(Case):
