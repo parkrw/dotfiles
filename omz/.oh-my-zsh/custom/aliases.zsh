@@ -18,7 +18,7 @@ alias ll="eza -la $_eza"
 alias lls="eza -la $_eza --sort=modified --time=modified --time-style=relative"
 alias llz="eza -la $_eza --sort=size --total-size"   # real dir sizes; slow on huge trees
 alias lt="eza -T --level=2 $_eza --git-ignore"       # tree, skips gitignored
-alias lg="eza -la $_eza --git-repos"                 # git status + nested repo state
+alias lgit="eza -la $_eza --git-repos"               # git status + nested repo state
 alias f="fzf"
 alias h="history"
 alias hf="history 1 | fzf --tac"
@@ -50,7 +50,7 @@ alias dud="dust -d1"             # what's eating this dir
 # Git — human-only operations; see ops CLAUDE.md
 # omz git plugin already gives gst/gd/gco/gcm/glol/grbi/gwip…
 alias ghi="githelp" # zsh git plugin commands
-alias lgit='LG_CONFIG_FILE="$HOME/Library/Application Support/lazygit/config.yml,$HOME/.cache/nvim/lazygit-theme.yml" lazygit'
+alias lg='LG_CONFIG_FILE="$HOME/Library/Application Support/lazygit/config.yml,$HOME/.cache/nvim/lazygit-theme.yml" lazygit'
 alias prs="gh pr list --author @me"
 alias prv="gh pr view --web"
 alias ci="gh run list --limit 5"
