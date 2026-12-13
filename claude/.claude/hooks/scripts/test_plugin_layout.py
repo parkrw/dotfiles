@@ -91,6 +91,28 @@ class PluginLayout(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("branch:   feat/x (base main", p.stdout)
 
+    def test_the_stop_gate_finds_a_passing_review_from_the_plugin(self):
+        git(self.repo, "update-ref", "refs/remotes/origin/main", "main")
+        git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        with open(os.path.join(self.repo, "f.txt"), "w") as f:
+            f.write("x\n")
+        git(self.repo, "add", "f.txt")
+        git(self.repo, "commit", "-q", "-m", "f")
+        scripts = os.path.join(PLUGIN, "hooks", "scripts")
+        env = dict(os.environ, HOME=self.home)
+        dry = subprocess.run([os.path.join(scripts, "review-branch.sh"), self.repo, "--dry-run"],
+                             capture_output=True, text=True, env=env, check=True).stdout
+        sentinel = [l.split("=", 1)[1] for l in dry.splitlines() if l.startswith("sentinel=")][0]
+        open(sentinel, "w").close()
+        state = os.path.join(self.home, ".claude", "hooks", "state")
+        os.makedirs(state, exist_ok=True)
+        with open(os.path.join(state, "ftl-mode-s1"), "w") as f:
+            f.write("ship\np1\n\n")
+        out = self.run_hook(scripts, "ftl-stop-gate.sh", {
+            "session_id": "s1", "prompt_id": "p1", "cwd": self.repo,
+            "last_assistant_message": "https://github.com/acme/shop/pull/12\nYour calls: none"})
+        self.assertNotIn("no passing claude-review", out)
+
 
 if __name__ == "__main__":
     unittest.main()
