@@ -32,6 +32,10 @@ The markers are per checkout, so a worktree tightens separately from its parent;
 
 Whatever the toggles say, `pre-push` denies pushes to `main`/`master`, tags, branch deletions, and non-fast-forward pushes, deciding from the ref list on stdin rather than the current branch — so `git push origin HEAD:master` is caught from a feature branch. Known gaps, accepted: `--no-verify` skips all git hooks (the write gate denies that flag), a repo-local `core.hooksPath` such as husky overrides the global one, and a fast-forward merge writes no commit so `pre-merge-commit` never sees it.
 
+## Kill switches
+
+Hooks that source `common.sh`, and those whose header names a kill switch, stand down while `~/.claude/hooks/.disabled` (every hook) or `~/.claude/hooks/.no-<script name, no extension>` (that hook) exists. `bash-write-gate.sh` has none and fails closed.
+
 ## Uncommitted work and worktrees
 
 Switching or creating a branch with a dirty tree drags the uncommitted changes onto the branch you arrive at. When that happens the gate asks first and suggests a `git worktree add` command — take the worktree unless the changes are genuinely meant to move.
