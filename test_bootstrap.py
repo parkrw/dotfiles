@@ -180,12 +180,13 @@ class CheckTest(Case):
         self.assertEqual(code, 1)
         self.assertEqual(self.line(lines, "core.hooksPath"), f"missing core.hooksPath is ~/.config/git/hooks - {fix}")
 
-    def test_hooks_path_written_with_a_tilde_is_ok(self):
+    def test_hooks_path_written_with_a_tilde_or_a_trailing_slash_is_ok(self):
         self.ready()
-        subprocess.run([REAL_GIT, "config", "--file", self.gitconfig, "core.hooksPath", "~/.config/git/hooks"],
-                       check=True)
-        code, lines, _ = self.run_cli("--check", "git")
-        self.assertEqual(code, 0, lines)
+        for value in ["~/.config/git/hooks", os.path.join(self.home, ".config/git/hooks/")]:
+            with self.subTest(value=value):
+                subprocess.run([REAL_GIT, "config", "--file", self.gitconfig, "core.hooksPath", value], check=True)
+                code, lines, _ = self.run_cli("--check", "git")
+                self.assertEqual(code, 0, lines)
 
     def test_ignore_lacking_marker_lines_names_the_lacking_ones(self):
         self.ready()
@@ -225,6 +226,15 @@ class StowTest(Case):
                 self.assertIn("not stowing", err)
                 self.assertEqual(self.stow_calls(), [])
                 self.assertEqual(os.listdir(self.home), [])
+
+    def test_a_dangling_state_dir_link_refuses_the_stow(self):
+        self.ready()
+        os.rmdir(os.path.join(self.home, ".claude"))
+        os.symlink(os.path.join(self.home, "gone"), os.path.join(self.home, ".claude"))
+        code, lines, _ = self.run_cli("claude")
+        self.assertEqual(code, 1)
+        self.assertIn("it is a symlink: rm ~/.claude", self.line(lines, "~/.claude is a real directory"))
+        self.assertEqual(self.stow_calls(), [])
 
     def test_one_refused_package_refuses_the_whole_run(self):
         self.mkdirs(".config")
@@ -291,7 +301,8 @@ class StowTest(Case):
 
     def test_an_unknown_package_exits_2_with_the_list_and_never_stows(self):
         self.ready()
-        for argv in [("docs",), ("plugins",), (".claude-plugin",), ("nvim", "docs"), ("--check", "docs")]:
+        for argv in [("docs",), ("plugins",), (".claude-plugin",), ("nvim", "docs"), ("--check", "docs"),
+                     ("--force", "zsh"), ("zsh", "--help")]:
             with self.subTest(argv=argv):
                 code, lines, err = self.run_cli(*argv)
                 self.assertEqual(code, 2)
