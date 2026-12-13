@@ -6,7 +6,7 @@ New scripts are Python 3, standard library only, written to run on 3.9 (macOS's 
 
 ## Git
 
-- Push feature branches and open PRs with `gh pr create` without asking.
+- The gates allow feature-branch pushes and `gh pr create`; run them only when asked. Invoking `/ftl ship` or `/fan` is asking.
 - Never push to `main`, never merge, never tag. PRs are opened, never merged.
 
 ## Architecture: Stow package layout
