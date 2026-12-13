@@ -111,6 +111,7 @@ from urllib.request import pathname2url
 NAMES = {
     "ck": {"db": "ck.db", "origins": ["github.com/CloudKey-io/*"]},
     "van": {"db": "van.db", "origins": ["github.com/parkrw/vanillin"]},
+    "dot": {"db": "dot.db", "origins": ["github.com/parkrw/dotfiles"]},
 }
 STATES = ["planned", "building", "review", "draft", "ready", "merged", "dropped", "blocked"]
 CLOSED_SQL = "'merged','dropped'"
