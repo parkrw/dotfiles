@@ -31,7 +31,7 @@ Take the first row that matches.
 
 ### Sizing a batch
 
-Every independent ready row goes in the batch. Never batch a single ready row: a worktree plus a supervising head costs more than doing it inline. A batch needs `$TMUX`; without it, recommend `/fan NN` for the first ready row.
+Every independent ready row goes in the batch; one ready row is a batch of one. A batch needs `$TMUX`; without it, recommend `/ftl --row <plan> <code> --ship` for the first ready row.
 
 ### Prefer the cheaper variant
 
