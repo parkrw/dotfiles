@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Tests for tasklog and its worklog/vanlog names, run as the CLI. Builds
 # throwaway repos whose origins are fake Acme, vanillin and personal URLs;
-# nothing is fetched. TASKLOG_DIR keeps each test's DBs in a temp dir.
+# nothing is fetched. TASKLOG_DIR keeps each test's DBs in a temp dir, and
+# TASKLOG_CONFIG names a work and van config written there.
 #
 #   python3 scripts/.local/bin/test_tasklog.py
 import datetime
@@ -53,8 +54,16 @@ class Case(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.dir = d.name
-        self.env = dict(os.environ, TASKLOG_DIR=os.path.join(self.dir, "db"))
+        self.env = dict(os.environ, TASKLOG_DIR=os.path.join(self.dir, "db"),
+                        TASKLOG_CONFIG=self.config({"work": ["github.com/Acme-io/*"],
+                                                    "van": ["github.com/parkrw/vanillin"]}))
         self.env.pop("CLAUDE_CODE_SESSION_ID", None)
+
+    def config(self, logs, name="logs.json"):
+        path = os.path.join(self.dir, name)
+        with open(path, "w") as f:
+            f.write(logs if isinstance(logs, str) else json.dumps(logs))
+        return path
 
     # A read-only reader cannot checkpoint, so a DB last closed by one keeps
     # its -wal and -shm files beside it.
@@ -134,6 +143,69 @@ class Names(Case):
         home = os.path.join(self.dir, "home")
         self.ok("plan", "list", env={"HOME": home, "TASKLOG_DIR": ""})
         self.assertTrue(os.path.isfile(os.path.join(home, ".local/state/claude/tasks/work.db")))
+
+
+class Config(Case):
+    def no_config(self):
+        return {"TASKLOG_CONFIG": os.path.join(self.dir, "absent.json")}
+
+    def test_with_no_config_one_tasks_log_owns_any_origin(self):
+        self.ok("plan", "list", tool="tasklog", repo="other", env=self.no_config())
+        self.assertEqual(self.dbs(), ["tasks.db"])
+        self.ok("plan", "list", tool="worklog", env=self.no_config())
+        self.assertEqual(self.dbs(), ["tasks.db"])
+
+    def test_with_no_config_a_repo_without_origin_refuses(self):
+        self.fails(2, "plan", "list", tool="tasklog", repo="noorigin", env=self.no_config())
+
+    def test_with_no_config_another_names_db_refuses_and_creates_nothing(self):
+        self.ok("plan", "list")
+        err = self.fails(1, "plan", "list", tool="tasklog", repo="other", env=self.no_config())
+        self.assertIn(self.no_config()["TASKLOG_CONFIG"], err)
+        self.assertIn("work.db", err)
+        self.assertEqual(self.dbs(), ["work.db"])
+
+    def test_an_empty_config_path_means_the_default_path(self):
+        home = os.path.join(self.dir, "home")
+        os.makedirs(os.path.join(home, ".config/tasklog"))
+        with open(os.path.join(home, ".config/tasklog/logs.json"), "w") as f:
+            f.write('{"gorag": ["github.com/parkrw/gorag"]}')
+        self.ok("plan", "list", tool="tasklog", repo="other", env={"HOME": home, "TASKLOG_CONFIG": ""})
+        self.assertEqual(self.dbs(), ["gorag.db"])
+
+    def test_a_bad_config_refuses_naming_the_file_and_writes_nothing(self):
+        for i, text in enumerate(['{"work": [', '["work"]', '{"Work": ["x"]}', '{"../x": ["x"]}', '{"work": []}',
+                                  '{"work": "github.com/Acme-io/*"}', '{"work": [1]}',
+                                  '{"work": ["a"], "work": ["b"]}']):
+            with self.subTest(text=text):
+                path = self.config(text, f"bad{i}.json")
+                err = self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": path})
+                self.assertIn(path, err)
+                self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
+
+    def test_an_unreadable_config_refuses(self):
+        self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": self.dir})
+        self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
+
+    def test_an_empty_config_owns_no_repo(self):
+        path = self.config({}, "empty.json")
+        for tool, repo in [("tasklog", "core"), ("worklog", "core"), ("tasklog", "other")]:
+            with self.subTest(tool=tool, repo=repo):
+                self.fails(2, "plan", "list", tool=tool, repo=repo, env={"TASKLOG_CONFIG": path})
+
+    def test_the_first_matching_name_in_file_order_owns_the_repo(self):
+        for logs, db in [('{"web": ["github.com/Acme-io/web"], "work": ["github.com/Acme-io/*"]}', "web.db"),
+                         ('{"work": ["github.com/Acme-io/*"], "web": ["github.com/Acme-io/web"]}', "work.db")]:
+            with self.subTest(logs=logs):
+                self.ok("plan", "list", tool="tasklog", repo="web", env={"TASKLOG_CONFIG": self.config(logs)})
+                self.assertIn(db, self.dbs())
+
+    def test_the_tracked_config_owns_this_repos_names(self):
+        tracked = os.path.join(BIN, "..", "..", ".config", "tasklog", "logs.json")
+        self.ok("plan", "list", tool="tasklog", env={"TASKLOG_CONFIG": tracked})
+        self.ok("plan", "list", tool="tasklog", repo="van", env={"TASKLOG_CONFIG": tracked})
+        self.fails(2, "plan", "list", tool="tasklog", repo="other", env={"TASKLOG_CONFIG": tracked})
+        self.assertEqual(self.dbs(), ["work.db", "van.db"])
 
 
 class State(Case):

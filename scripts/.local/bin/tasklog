@@ -2,9 +2,8 @@
 # tasklog — the task and event log of one work context, in sqlite, so that
 # concurrent sessions append rows instead of rewriting a shared PLAN.md.
 #
-#   worklog  <command>   Acme work, in work.db
-#   vanlog <command>   vanillin work, in van.db
-#   tasklog <command>  the name whose origins match the cwd's repo
+#   tasklog <command>  the log whose origin patterns match the cwd's repo
+#   worklog  <command>   the work log, when the config names one; vanlog likewise
 #
 # --help prints the command lines below; <command> --help prints that one's.
 #
@@ -81,10 +80,18 @@
 # A text argument of "-" is read from stdin, so text never passes through the
 # shell, where quotes break it and the write gate reads it as a command.
 #
-# The names are separate DBs, and each refuses (exit 2) in a repo whose origin
-# it does not own: vanlog never runs inside Acme repos, and worklog never in
-# personal ones. Plans and flakes belong to the cwd's repo, so every worktree
-# of a repo shares them.
+# The logs are named in ${TASKLOG_CONFIG:-~/.config/tasklog/logs.json}, a
+# JSON object of name to origin patterns, * standing for one path segment:
+# {"work": ["github.com/Acme-io/*"]}. Each name is a separate DB,
+# <name>.db, and the first name in file order with a matching pattern owns
+# the cwd's repo. Invoked as <name>log, tasklog takes that name first and
+# refuses (exit 2) a repo its patterns do not match; a name the config lacks
+# falls through to the patterns. A repo no name owns, or one with no origin,
+# refuses with exit 2. With no config file one log, tasks, owns every repo
+# that has an origin, and refuses (exit 1) while the DB directory holds
+# another name's DB, until a config claims it. A config that is not such an
+# object refuses (exit 1) and nothing is written. Plans and flakes belong to
+# the cwd's repo, so every worktree of a repo shares them.
 #
 # The DBs live in ${TASKLOG_DIR:-~/.local/state/claude/tasks}. help, --help
 # and no arguments print the usage before any repo check or DB open. A ref
@@ -109,11 +116,9 @@ import subprocess
 import sys
 from urllib.request import pathname2url
 
-NAMES = {
-    "work": {"db": "work.db", "origins": ["github.com/Acme-io/*"]},
-    "van": {"db": "van.db", "origins": ["github.com/parkrw/vanillin"]},
-    "dot": {"db": "dot.db", "origins": ["github.com/parkrw/dotfiles"]},
-}
+CONFIG = "~/.config/tasklog/logs.json"
+DEFAULT_LOG = "tasks"
+LOG_NAME = re.compile(r"[a-z][a-z0-9]*")
 STATES = ["planned", "building", "review", "draft", "ready", "merged", "dropped", "blocked"]
 CLOSED_SQL = "'merged','dropped'"
 BRIEF_EVENTS = 10
@@ -138,6 +143,10 @@ class Refused(Exception):
 
 
 class Usage(Exception):
+    pass
+
+
+class BadConfig(Exception):
     pass
 
 
@@ -166,18 +175,55 @@ def origin_matches(origin, pattern):
     return re.fullmatch(regex, origin, flags=re.I) is not None
 
 
-def owns(name, origin):
-    return origin is not None and any(origin_matches(origin, p) for p in NAMES[name]["origins"])
+def unique_keys(pairs):
+    keys = [k for k, _ in pairs]
+    dup = next((k for k in keys if keys.count(k) > 1), None)
+    if dup is not None:
+        raise ValueError(f"name {dup!r} appears twice")
+    return dict(pairs)
 
 
-def resolve_name(invoked, origin):
+# A value of None is the default log, which owns any origin.
+def load_logs(db_dir):
+    path = os.environ.get("TASKLOG_CONFIG") or os.path.expanduser(CONFIG)
+    try:
+        with open(path) as f:
+            text = f.read()
+    except FileNotFoundError:
+        others = sorted(f for f in os.listdir(db_dir) if f.endswith(".db") and f != f"{DEFAULT_LOG}.db") \
+            if os.path.isdir(db_dir) else []
+        if others:
+            raise BadConfig(f"{path} is missing and {db_dir} holds {', '.join(others)}: "
+                            f"name their logs in {path}")
+        return {DEFAULT_LOG: None}
+    except OSError as e:
+        raise BadConfig(f"{path}: {e.strerror}")
+    try:
+        logs = json.loads(text, object_pairs_hook=unique_keys)
+    except ValueError as e:
+        raise BadConfig(f"{path}: {e}")
+    if not isinstance(logs, dict):
+        raise BadConfig(f"{path}: must be an object of name to origin patterns")
+    for name, patterns in logs.items():
+        if not LOG_NAME.fullmatch(name):
+            raise BadConfig(f"{path}: name {name!r} must match [a-z][a-z0-9]*")
+        if not isinstance(patterns, list) or not patterns or not all(isinstance(p, str) for p in patterns):
+            raise BadConfig(f"{path}: {name} must be a non-empty list of origin patterns")
+    return logs
+
+
+def owns(patterns, origin):
+    return origin is not None and (patterns is None or any(origin_matches(origin, p) for p in patterns))
+
+
+def resolve_name(invoked, origin, logs):
     from_argv = re.sub(r"log$", "", invoked)
-    if from_argv in NAMES:
-        if not owns(from_argv, origin):
+    if from_argv in logs:
+        if not owns(logs[from_argv], origin):
             raise Refused(f"not a {from_argv} repo (origin: {origin or 'none'})")
         return from_argv
-    for name in NAMES:
-        if owns(name, origin):
+    for name, patterns in logs.items():
+        if owns(patterns, origin):
             return name
     raise Refused(f"no log owns this repo (origin: {origin or 'none'})")
 
@@ -989,9 +1035,9 @@ def main():
             raise Usage(f"commands: {', '.join(COMMANDS)}")
         cwd = os.getcwd()
         origin = origin_of(cwd)
-        name = resolve_name(invoked, origin)
-        file = os.path.join(os.environ.get("TASKLOG_DIR") or os.path.expanduser("~/.local/state/claude/tasks"),
-                            NAMES[name]["db"])
+        db_dir = os.environ.get("TASKLOG_DIR") or os.path.expanduser("~/.local/state/claude/tasks")
+        name = resolve_name(invoked, origin, load_logs(db_dir) if origin else {})
+        file = os.path.join(db_dir, f"{name}.db")
         reads = (command,) in READS or (command, argv[0] if argv else None) in READS or \
             (command, argv[0] if argv else None) == ("plan", "import") and "--check" in argv
         db = open_reader(file) if reads else open_writer(file)
@@ -1000,7 +1046,7 @@ def main():
             sys.stdout.write(COMMANDS[command](db, ctx, argv))
         finally:
             db.close()
-    except (Refused, Usage, sqlite3.Error) as e:
+    except (Refused, Usage, BadConfig, sqlite3.Error) as e:
         sys.stderr.write(f"{invoked}: {e}\n")
         return 2 if isinstance(e, Refused) else 1
     return 0
