@@ -62,10 +62,6 @@
   },
   "model": "opus",
   "disableClaudeAiConnectors": true,
-  "skillOverrides": {
-    "handoff": "off",
-    "slice": "off"
-  },
   "hooks": {
     "Stop": [
       {
@@ -281,18 +277,8 @@
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": false,
-    "js-lsp@local-plugins": true,
-    "iso-24495-plain-language@iso-24495": false
+    "js-lsp@local-plugins": true
   },
-  "extraKnownMarketplaces": {
-    "iso-24495": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/GaZmagik/iso-24495.git"
-      }
-    }
-  },
-  "outputStyle": "iso-24495-plain-language:ISO 24495",
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-fable-5": {

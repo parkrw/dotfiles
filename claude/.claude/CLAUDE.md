@@ -4,6 +4,7 @@
 
 - Pass `model: "sonnet"` on every Agent call unless I approve a stronger model.
 - Run workers and spawned sessions at this session's effort (never `max`) and exact model, never a lower tier; Opus under Fable. A tasklog row's `model` and `effort` override this; change them only via `tasklog state --model/--effort`.
+- Before starting subagents or worker sessions, say how many and for what.
 
 ## Working agreement
 
@@ -16,10 +17,13 @@
 
 ## Source control
 
-- Never work on `main`. Branch or worktree first, without asking.
-- Local git writes and feature-branch pushes need no approval. The hooks allow, ask or deny.
+- Never work on the default branch. Branch or worktree first, without asking.
+- Run local git writes yourself (`fetch`, `switch`, `branch`, `worktree add`, `stash`, `add`, `commit`, `pull --ff-only`, a local `rebase` or `merge`); the hooks allow, ask or deny. Never print one for me to run.
 - Stage named paths. Never `git add -A`, `git add .` or `git commit -a`.
 - Commit before a merge or rebase. Rebase only an unpushed branch; a pushed branch takes `git merge <default>`.
+- Push and open a PR only in `/ftl ship`, which `/fan` workers run, or when I ask; otherwise print the `git push` and `gh pr create` commands for me. A force push is mine.
+- Never merge a PR. A green PR ends with `gh pr merge <url> --squash --match-head-commit <sha>` printed for me.
+- No `Co-authored-by` or `Claude-Session` trailer.
 - Never edit `CHANGELOG.md`; add a `changelog.d/<slug>.md` fragment.
 - Never work around a gate with `--no-verify`, `core.hooksPath` or a marker file. Ask me.
 

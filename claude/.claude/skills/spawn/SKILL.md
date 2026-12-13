@@ -1,6 +1,6 @@
 ---
 name: spawn
-description: Open a new interactive Claude Code session in a new tmux window (like prefix+c) of the current tmux session, running this session's model and effort (never max). Seeds it with a handoff pickup (task file's Handoff section, or HANDOFF.md) and a 25%/30% context-budget rule; optional argument appends the task; --fresh skips the handoff pickup; --pane splits this window instead, e.g. /spawn, /spawn "continue task 07c2", /spawn --fresh "task".
+description: Open a new interactive Claude Code session in a new tmux window (like prefix+c) of the current tmux session, running this session's model and effort (never max). Seeds it with a 25%/30% context-budget rule and the routed next command; optional argument appends the task; --pane splits this window instead, e.g. /spawn, /spawn "continue task 07c2".
 ---
 
 ## Help
@@ -13,19 +13,18 @@ verbatim and **stop — do not execute the skill**.
 
   Open a new interactive Claude Code session in a new tmux window (like
   prefix+c) of the current tmux session, running this session's model and
-  effort (never max). Seeds it with a handoff pickup (if present) and a 25%/30%
-  context-budget rule; optional argument appends the task.
+  effort (never max). Seeds it with a 25%/30% context-budget rule and the
+  routed next command; optional argument appends the task.
 
-  /spawn                         new session, picks up the existing handoff
+  /spawn                         new session, starts with the routed next command
   /spawn "continue task 07c2"    new session seeded with a task
-  /spawn --fresh "task"          seeded with the task only, no handoff pickup
   /spawn --cwd <dir> "task"      open the window in <dir> instead of $PWD
   /spawn --pane "task"           open a pane in this window instead of a new window
   /spawn --same "task"           exact model and effort, no tier step down (a replacement)
   /spawn --help                  show this help
 
   See also:
-    /handoff       write the handoff before spawning
+    /newchat       write a prompt file, then spawn it
     /fan           fan issues out to concurrent sessions in worktrees
 ```
 
@@ -43,28 +42,24 @@ Open a fresh interactive `claude` in a **new window of the current tmux session*
 
 ## 2. Build the seed prompt
 
-Strip the leading flags from `$ARGUMENTS`, in any order, and remember them: `--fresh`, `--pane`, `--same`, and `--cwd <dir>` (an absolute path, quoted if it holds spaces). Every item below reads the stripped `$ARGUMENTS`.
+Strip the leading flags from `$ARGUMENTS`, in any order, and remember them: `--pane`, `--same`, and `--cwd <dir>` (an absolute path, quoted if it holds spaces). Every item below reads the stripped `$ARGUMENTS`.
 
 The seed lives in a file, and the new session gets one line pointing at it, never the text. Write it with the Write tool to `$HOME/.local/state/claude/spawn/<repo>-<YYYYMMDD-HHMMSS>.md` (`mkdir -p` the directory; `<repo>` is `basename` of `$dir`'s repo top level, or of `$dir`), plain markdown, composed of, in order:
 
-1. **Handoff pickup** — omit under `--fresh`: the task arrives complete, and an older handoff would compete with it. Otherwise resolve where the handoff lives, in this order:
-   - `$dir/TODO/README.md` exists → `Read TODO/README.md, follow its Resume pointer to the task file, and continue from that file's Handoff section.`
-   - else `HANDOFF.md` exists in `$dir` (`[ -f "$dir/HANDOFF.md" ]`) → `Read HANDOFF.md first and continue from it.`
-   - else omit this line.
-2. **Context budget** — always include, verbatim:
+1. **Context budget** — always include, verbatim:
 
    > Context budget: at 25% of the window, gauge remaining work and wind
    > down — finish or checkpoint the current sub-task. At 30%, run
    > /newchat --spawn --replace "continue: <the current task>" so a fresh
-   > session takes over and this one ends; NEVER exceed 30% total. Leave a
+   > session takes over and this one ends; never go past 30%. Leave a
    > concrete next step in the newchat prompt. Never leave a task or sub-task
    > hanging with no plan there.
-   > Hard caps: never more than 6 subagents/workers total, never
-   > `--effort max`, and do implementation work yourself rather than
+   > Never `--effort max`. A `/fan` head hands implementation to its
+   > workers; otherwise do implementation work yourself rather than
    > delegating it.
 
-3. **Next command** — when `$ARGUMENTS` is empty, route via `~/.claude/skills/shared/next-command.md`, running its checks in `$dir` (`(cd "$dir" && gh repo view …)`, `git -C "$dir" …`), and append the resulting command as the task (`Start with: /fan.`). A seeded session that has to re-derive which command to run burns context on a decision this session already has the state for. Omit only when the routing finds no plan store.
-4. **`$ARGUMENTS`** — if non-empty, appended last as the actual task, and it
+2. **Next command** — when `$ARGUMENTS` is empty, route via `~/.claude/skills/shared/next-command.md`, running its checks in `$dir` (`(cd "$dir" && gh repo view …)`, `git -C "$dir" …`), and append the resulting command as the task (`Start with: /fan.`). A seeded session that has to re-derive which command to run burns context on a decision this session already has the state for. Omit only when the routing finds no plan store.
+3. **`$ARGUMENTS`** — if non-empty, appended last as the actual task, and it
    overrides the routed command.
 
 ## 3. Create the window
