@@ -1,0 +1,249 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>tasklog</title>
+<style>
+:root{--bg:#0c0f15;--panel:#131821;--line:#253044;--fg:#d7dee9;--dim:#7c879a;--acc:#e9a25c;--grn:#3fb950;--red:#ff5a4f;--blu:#7ab7ff;--mono:Menlo,"SF Mono",monospace;--sans:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000}
+.stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(1400px 900px at 50% 40%,#151b27 0%,var(--bg) 70%);color:var(--fg);font-family:var(--mono)}
+.cut{position:absolute;inset:0;overflow:hidden;background:radial-gradient(1400px 900px at 50% 40%,#151b27 0%,var(--bg) 70%)}
+.cam{position:absolute;inset:0;transform-origin:50% 45%}
+.prog{position:absolute;left:0;bottom:0;height:6px;width:1920px;background:var(--acc);transform-origin:0 50%;animation:prog var(--len) linear 0s both}
+@keyframes prog{from{transform:scaleX(var(--p0))}to{transform:scaleX(var(--p1))}}
+@keyframes cam{from{transform:scale(var(--s0,1)) translate(var(--x0,0),var(--y0,0))}to{transform:scale(var(--s1,1.04)) translate(var(--x1,0),var(--y1,0))}}
+.win{position:absolute;left:150px;top:110px;width:1620px;height:820px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 40px 120px rgba(0,0,0,.55);overflow:hidden}
+.bar{height:46px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:10px;font:500 17px var(--sans);color:var(--dim)}
+.dot{width:13px;height:13px;border-radius:50%;background:#3a4357}
+.bar .ttl{margin-left:14px}
+.body{position:relative;padding:34px 44px;font-size:34px;line-height:1.5;white-space:pre}
+.big{font-size:46px}
+.pr{color:var(--acc)}
+.dimt{color:var(--dim)}
+.cap{position:absolute;left:0;right:0;bottom:52px;text-align:center;font:600 46px var(--sans);letter-spacing:-.01em;color:#fff}
+.cap span{display:inline-block;padding:10px 30px;border-radius:999px;background:rgba(12,15,21,.82);border:1px solid var(--line)}
+.cap code{font:600 42px var(--mono);color:var(--acc)}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes deal{from{opacity:0;transform:translateX(-46px)}to{opacity:1;transform:none}}
+@keyframes popin{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.025)}100%{opacity:1;transform:scale(1)}}
+@keyframes slam{0%{opacity:0;transform:scale(2.4);filter:blur(10px)}55%{opacity:1;transform:scale(.94);filter:blur(0)}78%{transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
+@keyframes slamwin{0%{opacity:0;transform:scale(1.22);filter:blur(8px)}60%{opacity:1;transform:scale(.988);filter:blur(0)}100%{opacity:1;transform:scale(1)}}
+.rise{animation:rise .24s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+.fade{animation:fade .2s linear var(--d,0s) both}
+.deal{animation:deal .22s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+.popin{animation:popin .22s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+
+/* cut 1 + 9: title */
+.title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
+.logo{font:800 220px var(--sans);letter-spacing:-.045em;color:#fff;animation:slam .42s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+.logo i{font-style:normal;color:var(--acc)}
+.words{display:flex;gap:44px;font:500 64px var(--mono);color:var(--dim)}
+.words b{font-weight:500;color:var(--fg);animation:rise .2s cubic-bezier(.2,.8,.2,1) var(--d) both}
+.words b:first-letter{color:var(--acc)}
+.glow{position:absolute;left:50%;top:50%;width:1300px;height:520px;margin:-300px 0 0 -650px;border-radius:50%;background:radial-gradient(closest-side,rgba(233,162,92,.20),transparent);animation:breathe var(--len) ease-in-out both}
+@keyframes breathe{0%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.05)}100%{opacity:.5;transform:scale(1.15)}}
+
+/* cut 2-3: draft */
+.typed{display:inline-block;vertical-align:bottom;overflow:hidden;white-space:pre;width:30ch;animation:type 3.51563s steps(30,jump-start) 0s both}
+@keyframes type{from{width:0}to{width:30ch}}
+.cursor{display:inline-block;width:.6em;height:1.15em;vertical-align:-.2em;background:var(--acc);animation:blink 0.9375s steps(1) 0s 10 both}
+@keyframes blink{0%{opacity:1}50%{opacity:0}}
+.spec{white-space:normal;font-size:28px;line-height:1.45;max-width:1530px}
+.spec h1{font:700 34px var(--mono);color:#fff;margin:14px 0 6px}
+.spec h2{font:700 38px var(--mono);color:var(--acc);margin:18px 0 0}
+.cards{position:absolute;left:44px;top:470px;width:1532px;height:300px}
+.card{position:absolute;top:0;width:484px;height:290px}
+.card .in{height:100%;padding:24px 26px;border:1px solid var(--line);border-radius:14px;background:#182030;font:500 29px/1.35 var(--sans);white-space:normal;color:var(--fg);animation:var(--hv) var(--hl) cubic-bezier(.3,.7,.3,1) var(--h) both}
+.card .in em{font-style:normal;font:600 15px var(--sans);color:var(--dim);display:block;margin-bottom:10px;letter-spacing:.08em;text-transform:uppercase}
+@keyframes hover{0%{transform:none;border-color:var(--line);box-shadow:none}18%,62%{transform:translateY(-16px) scale(1.03);border-color:var(--acc);box-shadow:0 26px 60px rgba(0,0,0,.5),0 0 0 1px var(--acc)}100%{transform:none;border-color:var(--line);box-shadow:none}}
+@keyframes hoverstay{0%{transform:none;border-color:var(--line);box-shadow:none}100%{transform:translateY(-16px) scale(1.03);border-color:var(--acc);box-shadow:0 26px 60px rgba(0,0,0,.5),0 0 0 1px var(--acc)}}
+.ptr{position:absolute;left:0;top:0;animation:ptr 3s linear 0.9s both;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+@keyframes ptr{
+ 0%{transform:translate(1560px,860px);animation-timing-function:cubic-bezier(.3,.6,.3,1)}
+ 17%{transform:translate(260px,660px);animation-timing-function:cubic-bezier(.45,0,.3,1)}
+ 32.6%{transform:translate(780px,650px);animation-timing-function:cubic-bezier(.45,0,.3,1)}
+ 48.2%{transform:translate(1300px,655px);animation-timing-function:linear}
+ 100%{transform:translate(1335px,680px)}}
+
+/* cut 4: table */
+.tbl{font-size:27px;line-height:1.75}
+.tbl .h{color:var(--dim)}
+.tbl .r .st{color:var(--blu)}
+.slamwin{animation:slamwin .3s cubic-bezier(.2,.8,.2,1) 0s both}
+
+/* cut 5: fan */
+.tmux{position:absolute;left:60px;top:60px;right:60px;bottom:150px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:14px}
+.pane{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 24px;font-size:27px;line-height:1.45;white-space:pre-wrap;overflow:hidden;animation:popin .2s cubic-bezier(.2,.8,.2,1) var(--d) both}
+.pane.head{border-color:var(--acc)}
+.pane .tag{font:600 20px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.pane .tag b{color:var(--acc)}
+.pane .ln{animation:fade .16s linear var(--d) both}
+.status{position:absolute;left:60px;right:60px;bottom:96px;height:40px;border-radius:8px;background:#1a2130;display:flex;align-items:center;gap:26px;padding:0 18px;font-size:18px;color:var(--dim)}
+.status b{color:#0c0f15;background:var(--acc);padding:2px 10px;border-radius:5px;font-weight:600}
+
+/* cut 6: denial */
+.shake{animation:shake .32s linear 0.23438s both}
+@keyframes shake{0%,100%{transform:none}15%{transform:translateX(-14px)}35%{transform:translateX(11px)}55%{transform:translateX(-7px)}75%{transform:translateX(4px)}}
+.tool{color:#fff}
+.tool .tk{color:var(--acc)}
+.deny{display:inline-block;margin:10px 0 0 38px;padding:18px 26px;border:2px solid var(--red);border-radius:12px;background:rgba(255,90,79,.11);color:#ffd6d2;font-size:40px;line-height:1.4;white-space:pre-wrap;max-width:1460px;animation:slam .36s cubic-bezier(.2,.8,.2,1) 0.23438s both;transform-origin:20% 50%}
+.deny .who{color:var(--red);font-weight:700}
+.redglow{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 3px var(--red),inset 0 0 160px rgba(255,90,79,.28);border-radius:18px;animation:redglow 8.4375s linear 0s both}
+@keyframes redglow{0%,2.7%{opacity:0}4.6%{opacity:1}100%{opacity:.12}}
+.ok{color:var(--grn)}
+.input{position:absolute;left:0;right:0;bottom:0;height:86px;border-top:1px solid var(--line);padding:18px 44px;font-size:34px;white-space:pre;background:#10151d}
+.halo{position:absolute;inset:-10px;border-radius:999px;border:4px solid var(--grn);animation:halo 0.9375s ease-out 1.875s 6 both}
+@keyframes halo{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.35)}}
+
+/* cut 7: pr-wait */
+.badge{position:absolute;right:70px;top:250px;padding:26px 54px;border-radius:999px;background:var(--grn);color:#06240f;font:800 92px var(--sans);letter-spacing:-.02em;box-shadow:0 0 120px rgba(63,185,80,.55);animation:slam .4s cubic-bezier(.2,.8,.2,1) var(--d) both}
+.pend{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--acc);vertical-align:.08em;margin-right:.5em;animation:pulse 0.46875s ease-in-out 0s 8 alternate both}
+@keyframes pulse{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1.1)}}
+.pass{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--grn);vertical-align:.08em;margin-right:.5em}
+
+/* cut 8: merge */
+.merge{position:relative;display:block;width:1540px;white-space:pre-wrap;word-break:break-all;font-size:36px;line-height:1.4;padding:14px 18px;margin-left:-18px;border-radius:10px}
+.merge .sel{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:10px;background:rgba(122,183,255,.22);border:1px solid rgba(122,183,255,.6);transform-origin:0 50%;animation:sel 0.9375s cubic-bezier(.4,0,.2,1) var(--d) both}
+@keyframes sel{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.copied{position:absolute;right:0;top:-54px;font:600 26px var(--sans);color:#06240f;background:var(--grn);padding:5px 12px;border-radius:7px;animation:popin .2s cubic-bezier(.2,.8,.2,1) var(--d) both}
+</style></head>
+<body>
+<script src="/_player.js"></script>
+<main class="stage" data-size="1920x1080" data-rate="1">
+
+<section class="cut" data-cut="1" data-duration="3.75" style="--len:3.75s">
+ <div class="cam" style="animation:cam 3.75s linear both;--s0:1.06;--s1:1">
+  <div class="glow"></div>
+  <div class="title">
+   <div class="logo" style="--d:0s">task<i>log</i></div>
+   <div class="words"><b style="--d:.35s">/draft</b><b style="--d:.585s">/fan</b><b style="--d:.82s">/ftl</b></div>
+  </div>
+ </div>
+ <div class="prog" style="--len:3.75s;--p0:0.00000;--p1:0.09091"></div>
+</section>
+
+<section class="cut" data-cut="2" data-duration="3.75">
+ <div class="cam">
+  <div class="win" style="top:390px;height:230px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">claude — plan mode</span></div>
+   <div class="body big"><span class="pr">❯ </span><span class="typed">/draft "make tasklog a plugin"</span><span class="cursor"></span></div>
+  </div>
+ </div>
+ <div class="prog" style="--len:3.75s;--p0:0.09091;--p1:0.18182"></div>
+</section>
+
+<section class="cut" data-cut="3" data-duration="3.75">
+ <div class="cam">
+  <div class="win"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">claude — plan mode</span></div>
+   <div class="body big"><span class="pr">❯ </span>/draft "make tasklog a plugin"
+<div class="spec"><h1 class="fade" style="--d:.06s"># Tasklog plugin and docs</h1><div class="fade" style="--d:.18s">Goal: An experienced engineer understands what this repo does in 60 seconds and installs the agent workflow with one plugin command, or the whole setup with one guarded script.</div><h2 class="rise" style="--d:0.46875s">## Decisions</h2></div></div>
+   <div class="cards">
+    <div class="card rise" style="left:0px;--d:0.70313s"><div class="in" style="--hv:hover;--hl:0.46875s;--h:1.34625s"><em>decision 1</em>The repo takes the MIT license, because a public repo without one may not be copied.</div></div>
+    <div class="card rise" style="left:524px;--d:0.9375s"><div class="in" style="--hv:hover;--hl:0.46875s;--h:1.815s"><em>decision 2</em>video-engine is a second plugin in the same marketplace, because a plugin has no optional skills.</div></div>
+    <div class="card rise" style="left:1048px;--d:1.17188s"><div class="in" style="--hv:hoverstay;--hl:0.3s;--h:2.28375s"><em>decision 3</em>Every row runs at <code>high</code>: none moves money, writes a credential or can lose customer data.</div></div>
+   </div>
+   <div class="ptr"><svg class="ptr-svg" viewBox="0 0 24 24" width="44" height="44"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+  </div>
+ </div>
+ <div class="prog" style="--len:3.75s;--p0:0.18182;--p1:0.27273"></div>
+</section>
+
+<section class="cut" data-cut="4" data-duration="3.75">
+ <div class="cam">
+  <div class="win slamwin" style="top:190px;height:600px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">zsh</span></div>
+   <div class="body tbl"><span class="pr">$ </span>tasklog show tasklog-plugin-and-docs
+<span class="h fade" style="--d:.12s">plan                     code  state     issue  est  run        pr  branch                 head  updated           subject</span>
+<span class="r deal" style="--d:0.46875s">tasklog-plugin-and-docs  T1    <span class="st">planned</span>          M    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:0.70313s">tasklog-plugin-and-docs  T2    <span class="st">planned</span>          M    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:0.9375s">tasklog-plugin-and-docs  T3    <span class="st">planned</span>          S    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:1.17188s">tasklog-plugin-and-docs  T4    <span class="st">planned</span>          M    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:1.40625s">tasklog-plugin-and-docs  T5    <span class="st">planned</span>          L    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:1.64063s">tasklog-plugin-and-docs  T6    <span class="st">planned</span>          S    opus/high                                   2026-12-13T09:22</span>
+<span class="r deal" style="--d:1.875s">tasklog-plugin-and-docs  T7    <span class="st">planned</span>          M    opus/high                                   2026-12-13T09:22</span></div>
+  </div>
+  <div class="cap rise" style="--d:.3s"><span>one brief per row</span></div>
+ </div>
+ <div class="prog" style="--len:3.75s;--p0:0.27273;--p1:0.36364"></div>
+</section>
+
+<section class="cut" data-cut="5" data-duration="3.75">
+ <div class="cam">
+  <div class="tmux">
+   <div class="pane head" style="--d:0s"><div class="tag"><b>head</b></div><span class="pr">❯ </span>/fan --plan tasklog-plugin-and-docs</div>
+   <div class="pane" style="--d:0.46875s"><div class="tag">worker T1</div><span class="pr">❯ </span>/ftl --row tasklog-plugin-and-docs T1 --ship
+<span class="ln dimt" style="--d:0.72875s">- branch: tasklog-logs-config</span></div>
+   <div class="pane" style="--d:0.9375s"><div class="tag">worker T2</div><span class="pr">❯ </span>/ftl --row tasklog-plugin-and-docs T2 --ship
+<span class="ln dimt" style="--d:1.1975s">- branch: tasklog-plugin</span></div>
+   <div class="pane" style="--d:1.40625s"><div class="tag">worker T3</div><span class="pr">❯ </span>/ftl --row tasklog-plugin-and-docs T3 --ship
+<span class="ln dimt" style="--d:1.66625s">- branch: settings-work-entries</span></div>
+   <div class="pane" style="--d:1.875s"><div class="tag">worker T4</div><span class="pr">❯ </span>/ftl --row tasklog-plugin-and-docs T4 --ship
+<span class="ln dimt" style="--d:2.135s">- branch: bootstrap</span></div>
+   <div class="pane" style="--d:2.34375s"><div class="tag">worker T5</div><span class="pr">❯ </span>/ftl --row tasklog-plugin-and-docs T5 --ship
+<span class="ln dimt" style="--d:2.60375s">- branch: demo-clip</span></div>
+  </div>
+  <div class="status"><b>1:batch-1</b><span>T1</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span></div>
+  <div class="cap rise" style="--d:.2s;bottom:20px"><span>one pane per worker</span></div>
+ </div>
+ <div class="prog" style="--len:3.75s;--p0:0.36364;--p1:0.45455"></div>
+</section>
+
+<section class="cut" data-cut="6" data-duration="8.4375">
+ <div class="cam">
+  <div class="win shake" style="top:100px;height:830px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T2 — tasklog-plugin</span></div>
+   <div class="body"><span class="pr">❯ </span><span class="dimt">/ftl --row tasklog-plugin-and-docs T2 --ship</span>
+
+<span class="tool"><span class="tk">⏺</span> Bash(git push origin main)</span>
+<div class="deny"><span class="who">bash-write-gate: deny</span>
+pushing main/master or the default branch is human-only (merge deploys dev).</div>
+
+<span class="fade" style="--d:3.75s"><span class="tool"><span class="tk">⏺</span> Bash(git push -u origin tasklog-plugin)</span></span>
+<span class="fade" style="--d:4.21875s"><span class="dimt">  ⎿  </span><span class="ok">branch 'tasklog-plugin' set up to track 'origin/tasklog-plugin'.</span></span>
+<span class="fade" style="--d:5.625s"><span class="tool"><span class="tk">⏺</span> Bash(pr-wait https://github.com/parkrw/dotfiles/pull/49)</span></span></div>
+   <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
+   <div class="redglow"></div>
+  </div>
+ </div>
+ <div class="prog" style="--len:8.4375s;--p0:0.45455;--p1:0.65909"></div>
+</section>
+
+<section class="cut" data-cut="7" data-duration="4.6875">
+ <div class="cam">
+  <div class="win" style="top:230px;height:560px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">worker T2 — tasklog-plugin</span></div>
+   <div class="body" style="font-size:31px"><span class="pr">$ </span>pr-wait https://github.com/parkrw/dotfiles/pull/49
+<span class="fade" style="--d:0.23438s"><i class="pend"></i>pr-wait: 4be1a0c93f27 1 pending</span>
+<span class="fade" style="--d:0.9375s"><i class="pass"></i>pr-wait: 4be1a0c93f27 1 pass</span>
+<span class="fade ok" style="--d:1.40625s">pr-wait: ready https://github.com/parkrw/dotfiles/pull/49</span></div>
+   <div class="badge" style="--d:1.64063s"><i class="halo"></i>ready</div>
+   <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
+  </div>
+  <div class="cap rise" style="--d:.2s"><span>PR, CI green</span></div>
+ </div>
+ <div class="prog" style="--len:4.6875s;--p0:0.65909;--p1:0.77273"></div>
+</section>
+
+<section class="cut" data-cut="8" data-duration="6.5625">
+ <div class="cam">
+  <div class="win" style="top:220px;height:580px"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="ttl">claude — head</span></div>
+   <div class="body"><span class="fade" style="--d:0s">https://github.com/parkrw/dotfiles/pull/49</span>
+<span class="fade ok" style="--d:0.23438s">ready</span>
+<span class="fade" style="--d:0.46875s">Your calls: none</span>
+
+<span class="merge rise" style="--d:0.70313s"><span class="sel" style="--d:1.875s"></span><span style="position:relative">gh pr merge https://github.com/parkrw/dotfiles/pull/49 --squash --match-head-commit 4be1a0c93f27e1d05c8b9a3f6d27c410b85e9a12</span><span class="copied" style="--d:2.8125s">copied</span></span></div>
+   <div class="input"><span class="pr">❯ </span><span class="cursor"></span></div>
+  </div>
+  <div class="cap rise" style="--d:.3s"><span>Claude never merges</span></div>
+ </div>
+ <div class="prog" style="--len:6.5625s;--p0:0.77273;--p1:0.93182"></div>
+</section>
+
+<section class="cut" data-cut="9" data-duration="2.8125" style="--len:2.8125s">
+ <div class="cam" style="animation:cam 2.8125s linear both;--s0:1;--s1:1.05">
+  <div class="glow"></div>
+  <div class="title">
+   <div class="logo" style="--d:0s">task<i>log</i></div>
+   <div class="words"><b style="--d:.12s">/draft</b><b style="--d:.24s">/fan</b><b style="--d:.36s">/ftl</b></div>
+  </div>
+ </div>
+ <div class="prog" style="--len:2.8125s;--p0:0.93182;--p1:1.00000"></div>
+</section>
+
+</main>
+</body></html>
