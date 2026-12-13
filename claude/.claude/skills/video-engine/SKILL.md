@@ -13,7 +13,7 @@ node ~/.claude/skills/video-engine/demo.mjs <score|audio|fit|info|sheet|strip|mo
 node ~/.claude/skills/video-engine/demo.mjs help [command]
 ```
 
-Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options.
+Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options. Run one command at a time: two started together each launch a browser, and both hung.
 
 | Command | Result |
 | --- | --- |
@@ -36,7 +36,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--silent` | off | `render` without sound. |
 | `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
 | `--sections LIST` | none | `score` lays out these sections, e.g. `intro:2,break:6,drop:4,peak:8,tail:4`. |
-| `--style NAME` | `house` | `score` writes this style: `house`, `funk` or `deep`. |
+| `--style NAME` | `house` | `score` writes this style: `house`, `funk`, `deep` or `halftime`. |
 | `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
 | `--thumb PX` | `640`, `320` for `strip` | Frame width in a sheet or strip. |
 | `--at T[,T...]` | cut entrances | `strip` around these times in seconds; `fit` these times. |
@@ -78,6 +78,8 @@ Exit 1 names what the page or the score got wrong: a missing image, a script err
 - Track mix: `gain` in dB, `pan` from -1 to 1, `reverb` and `delay` from 0 to 1, `duck` (how far each kick pushes the track down, 0 to 1) and `tone` (brightness, 0 to 1).
 - An `sfx` cue takes its time from one of `cut` (that cut's entrance), `section`, `bar` (with `beat`), or `at` in seconds, plus `offset` seconds. A cue on a cut follows the cut when the page is retimed. `repeat` and `every` play it again at that spacing, each one varied a little: key presses under typed text.
 - Score-wide: `swing` from 0 to 0.5, `human` (0 makes every note exact; 1 is the default drift in time and level), `seed`, `lufs` (default -16), `offset` (seconds before bar 1).
+- `duck` follows every `kick` track, heard or not: one at `gain` -80 pumps the pads where the music has no kick.
+- A cue's variation is seeded by its place in `sfx`, and a track's drift by its place in `tracks`. Add new ones at the end: one put earlier changes how each later one sounds, typed keys included.
 
 | Kind | Sounds |
 | --- | --- |
@@ -190,6 +192,32 @@ Its sound effects, where they differ from the house list:
 - An `impact` under a slammed word sits at -14. No `impact` and no drum fill on the cut into a montage: a `riser` two seconds long at -13 ends on the bar the full groove lands.
 - The sonar ping the human liked is a `sub` at E4, 0.16 s long with `reverb` 0.8, then four more 0.75 s apart, each 6 dB quieter and a little wetter.
 
+### The half-time style
+
+`score <dir> --style halftime --sections open:3,rise:6,type:3,build:3,drop:8,hook:8,theme:6,tail:5` writes a fourth music the human approved, after calling the house style too fast twice: the same 128 bpm in D minor, so a picture cut to house bars keeps its beats, played at half the pace. The kick lands on beats 1 and 3 and the clap on 3, each chord holds two bars, and the pads pump twice a bar. One progression runs from `rise` to `tail`, so give each section the size above and let the cuts fall inside them; `halftime.json` holds the parts.
+
+| Role | Plays |
+| --- | --- |
+| `open` | One held chord, each bar louder, with a bass drone from its second bar and two far-off motif notes in its last. No drums. |
+| `rise` | Kick on 1 and 3, a saw bass note on 2 and 4, pad and a slow saw motif on a dotted echo, all opening bar by bar. A light open hat in the last two bars. |
+| `type` | The break under typed text: one kick on its first beat, then pad, motif and drone. |
+| `build` | Kick on 1 and 3 again and bass on 2 and 4, then eighth notes and a snare roll in the last bar. |
+| `drop` | Kick, held bass, saw root, pumping pad and the open motif. Open hat on 2 and 4 from bar 3, clap on 3 and an octave-jumping bass riff with chord stabs from bar 5, shaker from bar 7. |
+| `hook` | `drop` without the riff and stabs, with the melody: long saw notes doubled an octave down. |
+| `theme` | `drop` with the riff and stabs and no melody, thinning over its last two bars. |
+| `tail` | No drums: held pad, a few motif notes and a slow keys line. |
+
+How it is arranged, which the human asked for a version at a time:
+
+- The slower feel comes from fewer notes at the same tempo: no sixteenth-note part, a motif of two or three notes a bar, hats on quarter notes, 67 kicks in 42 bars.
+- No `pluck` in the music: a pluck lead was "so claude sounding". The motif is short `pad` notes and the melody long ones, nothing above E5.
+- The melody plays in `hook` and nowhere else. The human liked it there and turned it down when it also played from the second cut on.
+- `rise` leads into the typed text as a build with kick and bass that stops on one kick as the terminal appears. A `riser` into that cut was turned down, and so was a rise with neither kick nor bass.
+- From the drop the kick runs an eight-bar cycle: bars 3 and 7 skip beat 3, and bars 4, 6 and 8 add a soft kick an eighth note before the next bar. Extra kicks on top of four to the bar were turned down.
+- A silent `kick` track pumps the pads on beats 1 and 3 where no kick is heard, and on every beat under the typing.
+
+Its sound effects are the house list's, with the `riser` into the drop and the `impact` on it at -14, the closing `impact` at -17 and each hovered card's `pluck` at -14.
+
 ## The page
 
 A video's directory lives outside any product repo.
@@ -230,7 +258,7 @@ Position a zoom or a highlight in the still's own CSS pixels, on a wrapper that 
 
 A new video starts with its sound:
 
-1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from, or with `--style funk` or `--style deep` that style's. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
+1. Write `score.json`: the tempo, the sections, the parts. `score` writes the house style's to start from, or with `--style funk`, `--style deep` or `--style halftime` that style's. Run `audio` and read the measures. A band far from the others, a section at the same level as the one before, or loudness held under target each names something to change.
 2. Write the cuts to the section times `audio` printed: each `data-duration` is a whole number of bars or beats, so every cut enters on a beat.
 3. Write or edit one cut. `sheet --cuts N`, then Read the PNG. One image shows the cut's entrance, middle and end. Count the words of each featured text and give it the hold that Text asks for.
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
@@ -253,6 +281,8 @@ A new version never overwrites a file of an earlier one, the current one include
 - Before the first edit, copy the video's directory to a sibling, `cp -R demo demo-v2`, and work only in the copy. Every command writes under the directory it is given, so `audio`, `sheet`, `strip` and `render` then land in the copy's own `out/`.
 - `audio` rewrites `out/audio.wav`, `sheet` `out/sheet.png` and `render` `out/demo.mp4` without asking. To measure or look at an earlier version, give `--out` a path outside its directory.
 - An earlier version's directory stays byte for byte as it was until the human says to delete it: its mp4 is the one they approved.
+- Start a revision from the last version the human did not turn down, and change only the parts they named. Then print `audio` for both versions, the earlier one with `--out` outside its directory: a section they did not name should read within a decibel of what it did.
+- When only the score changed, the picture is the earlier render's: `ffmpeg -i ../demo/out/demo.mp4 -i out/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest out/demo.mp4` takes seconds where `render` takes minutes.
 
 ## Tests
 
