@@ -1,7 +1,7 @@
 #!/bin/sh
 # gh shim (stow package "bin"; ~/.local/bin precedes homebrew in PATH): in
-# Claude Code sessions only read-only gh subcommands pass through; everything
-# else — pr create/merge, api writes, auth token — is blocked at the binary
+# Claude Code sessions only read-only gh subcommands and pr create pass
+# through; everything else — pr merge, api writes, auth token — is blocked at the binary
 # layer so agent mistakes can't reach the remote even from inside scripts.
 # Humans are unaffected. Install once:
 #   ln -s ~/dotfiles/bin/.local/bin/gh ~/.local/bin/gh
@@ -37,6 +37,8 @@ case "$1 $2" in
     "auth status"|"pr list"|"pr view"|"pr diff"|"pr checks"|"pr status"|\
     "issue list"|"issue view"|"run list"|"run view"|"run watch"|\
     "repo view"|"release list"|"release view"|"label list"|"gist list")
+        exec "$real" "$@" ;;
+    "pr create")
         exec "$real" "$@" ;;
 esac
 
