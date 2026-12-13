@@ -56,7 +56,6 @@
     ],
     "defaultMode": "auto",
     "additionalDirectories": [
-      "~/Developments/work/acme",
       "~/Developments/progrums",
       "~/Developments/worktrees"
     ]
