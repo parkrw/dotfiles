@@ -26,7 +26,7 @@ git clone https://github.com/parkrw/dotfiles ~/dotfiles
 cd ~/dotfiles
 
 # 3. Deploy packages
-stow nvim tmux scripts markdownlint codex karabiner zsh
+stow nvim tmux scripts markdownlint codex karabiner zsh git
 ```
 
 `stow -D <pkg>` un-deploys (removes the symlinks).
@@ -51,7 +51,7 @@ Stowed under `omz/`:
 
 - `custom/aliases.zsh` — eza/git/go/npm/docker/fzf aliases.
 - `custom/env.zsh` — `EDITOR`, `MANPAGER`, `FZF_*` defaults.
-- `custom/shift-select.zsh` — shift+motion selects text on the command line, driven by the [Karabiner](#karabiner-elements) `Tab` nav layer.
+- `custom/shift-select.zsh` — shift+motion selects text on the command line, driven by the shifted [Karabiner](#karabiner-elements) layer 1 and layer 2 keys.
 
 oh-my-zsh gitignores `custom/`, so these symlinks won't dirty the omz checkout.
 
@@ -72,16 +72,16 @@ cd ~/dotfiles && stow claude
 
 Not carried by the repo — set up separately on each machine:
 
-- **Plugins** flagged in `settings.json` (`feature-dev`, `gopls-lsp`) — install via the plugin marketplace.
+- **Plugins** enabled in `settings.json` (`js-lsp`) come from `local-plugins`, a directory marketplace at `~/.local/share/claude-local-marketplace`; add it with `claude plugin marketplace add`, then install.
 - **MCP servers** (e.g. clickup) and their auth — machine-local (`~/.claude.json`); reconfigure.
 - `~/.claude/settings.local.json` and `hooks/logs/` — machine-local, intentionally untracked.
 - The hook scripts were vendored from the archived `review-hooks` repo; edit them under `claude/.claude/hooks/scripts/`.
 - **Global git hooks** need `git config --global core.hooksPath ~/.config/git/hooks` once per machine, after `stow git`. Without it the pre-push guard never runs.
-- `~/.config/git/ignore` is machine-local and untracked; it needs `.claude-remote-off`, `.claude-merge-off`, `.claude-remote-auto` and `.claude-ftl` lines so `claude-gate` markers stay out of tracked trees.
+- `~/.config/git/ignore` is machine-local and untracked; it needs `.claude-remote-off`, `.claude-merge-off` and `.claude-ftl` lines so `claude-gate` markers stay out of tracked trees.
 
 #### Letting Claude push
 
-Claude's remote writes are denied by default in every repo. To opt one in, drop an empty `.claude-remote-ok` in its root — per repo, and per worktree. That downgrades push/pull/`gh` to a confirmation prompt.
+Claude's feature-branch pushes and `gh` writes are allowed by default; dangerous `gh` writes ask. `claude-gate remote off` opts a repo out by writing `.claude-remote-off` in its root, per checkout, and `claude-gate remote on` removes it. `claude-gate` with no arguments shows every toggle; [`claude/.claude/hooks/README.md`](claude/.claude/hooks/README.md) lists what each allows.
 
 Pushes to `main`/`master`, tags, branch deletions, and force pushes stay denied no matter what, enforced in `git/.config/git/hooks/pre-push` from the ref list git hands the hook on stdin.
 
@@ -98,7 +98,7 @@ cd ~/dotfiles && stow codex
 Stowed:
 
 - `config.toml` — model, TUI, trusted projects, marketplace, plugin, and feature settings.
-- `AGENTS.md` — global Codex instructions.
+- `AGENTS.md` — a symlink to `claude/.claude/CLAUDE.md`, so Codex and Claude Code read the same global instructions.
 - `rules/default.rules` — approved command prefix rules.
 
 Not carried by the repo — keep machine-local:
