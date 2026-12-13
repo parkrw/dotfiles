@@ -17,9 +17,9 @@
   /ftl <task>     orient: worktree for a change (created on
                    main/detached, then entered), index docs/ by
                    heading, read the sections the task touches, list
-                   past review findings and edge cases, read the plan
-                   the task or a memory names, measure the lead's
-                   conventions, print state
+                   past review findings, edge cases and invariants,
+                   read the plan the task or a memory names, measure
+                   the lead's conventions, print state
   /ftl            pre-handoff checklist on the staged diff (falls back to
                    the working tree), commit, then push and gh pr create
                    for the human
@@ -28,7 +28,7 @@
                    --ff-only, then rebase if unpushed or merge if
                    pushed), resolve conflicts, run the tests the
                    integration could break, a Sonnet pre-review of
-                   the diff (past findings, edge cases), then
+                   the diff (past findings, edge cases, invariants), then
                    claude-review (opus, high)
                    in a loop - run each runtime proof's test,
                    fix each finding it does not refute as a class,

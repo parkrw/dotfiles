@@ -64,7 +64,7 @@ The first walks every file in docs/ and its subdirectories, skipping binaries. T
 
 ## 2a. Traps
 
-What the reviewer will find, found first. Two lists, both printed:
+What the reviewer will find, found first. Each list is printed:
 
 - Past findings on the paths the task will touch, the latest six per file. `<main-checkout>` is `common=$(git rev-parse --path-format=absolute --git-common-dir)` then `${common%/.git}`, the path the ledger files a worktree's reviews under. `no reviews match`, or no lines: none recorded.
 
@@ -73,6 +73,14 @@ What the reviewer will find, found first. Two lists, both printed:
   ```
 
 - Edge cases: the inputs and states the change meets - empty, one, many, equal values, the boundary, the error path, records written before the change (imported, legacy, missing the new field), what the change leaves for its own next run (a hash, cache or marker the second invocation reads back), and for UI both color schemes, RTL, phone width (a control the phone hides, a layout that folds), a prop the owner holds and does not update on the callback, no columns or no items shown, and a record in a pending vendor state (held, scheduled for deletion). Each one gets a test, or a line saying why it cannot occur; in a repo with no tests, a line saying how the change handles it. The build repeats none of the past findings.
+- Invariants: a change to a route, a stored record, a vendor call or a test answers each question that applies with a test, or with a line saying why it does not apply.
+  - A write route: can the caller write what they cannot read? The write applies the read path's own predicate, and a route that changes a credential, an email or a second factor names what a copied token can do there.
+  - An error message: which sinks show this text? Trace each one. Vendor and internal text reaches staff alone, and a test asserts the customer's copy lacks it.
+  - A vendor write: how does a retry recognize its own write? A test loses the reply, retries, and the retry finishes.
+  - A hold, lock or pending state: which background loops ignore it? `git grep` every actor that writes the record, and release only the hold that was taken.
+  - A check on one door: does every door to the same write carry it - customer and staff route, API and CLI, create and edit?
+  - A deleted or rewritten test, or a check replaced by another: what did it guard, and which test guards that now?
+  - A list, count or filter option: is it computed from the visible page? What describes the whole set comes from the server.
 - Consumers: `git grep -n -w` each fixture, class, prop, route and option the change adds, renames or removes, across specs, CI sweeps and workflows as well as source. Each hit is a case on the list: the spec that still clicks the old control, the sweep that fails on a new console warning, the caller that passes the removed variant.
 - Platform values: a computed style, a DOM readback or a tool's output that the change or its test relies on is printed from the runner's own engine first - one test line or `node -e` - and the assertion copies what was printed. jsdom, Chrome and a CLI each disagree with memory.
 
