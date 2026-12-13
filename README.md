@@ -1,7 +1,7 @@
 # Parker's Dotfiles
 
 Personal macOS config, deployed with [GNU Stow](https://www.gnu.org/software/stow/).
-Each top-level dir (`nvim/`, `tmux/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`, `zsh/`, `omz/`, `git/`) is a Stow package; `stow <pkg>` symlinks it into `$HOME`. The deployed files are symlinks back into the repo, so editing here edits the live config. `docs/` is documentation, not a package. `bin/` holds a `gh` shim that blocks `gh` writes other than `gh pr create` in Claude Code sessions; it is installed by hand, as its header says, not with Stow.
+Each top-level dir (`nvim/`, `tmux/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`, `zsh/`, `omz/`, `git/`) is a Stow package; `stow <pkg>` symlinks it into `$HOME`. The deployed files are symlinks back into the repo, so editing here edits the live config. `docs/` is documentation, not a package.
 
 Self-improving review (ship, review, measure, adjust): [docs/self-improve-review/](docs/self-improve-review/README.md).
 
