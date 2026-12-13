@@ -23,16 +23,15 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
 
   /fan "goal"          plan: decompose, write tasklog rows, run the first batch
   /fan --plan <slug>   adopt a tasklog plan's open rows as the table, then fan
-  /fan                 fan out the ready batch (disjoint write scopes, cap 4);
+  /fan                 fan out the ready batch (disjoint write scopes);
                        with no lane yet, adopts the repo's open tasklog plan
   /fan NN              one task (row code), inline in this checkout - no worktree
-  /fan NN MM [..]      exactly these tasks, one worktree each (cap 5)
+  /fan NN MM [..]      exactly these tasks, one worktree each
   /fan --adjust        reconcile landed PRs, prune worktrees, replan; adopts a
                        dead head's lane when this session has none
   /fan --help          show this help
 
   See also:
-    /slice         one task, one PR, no plan store
     /ftl           work a repo you don't own with the human running git and gh
     /spawn         one sibling session, no plan
 ```
@@ -126,8 +125,6 @@ Ask before the first use, once per lane, as one yes/no question: `Use GitHub iss
 | Worker | `claude` CLI in a tmux pane | The row's `model` and `effort` from tasklog, which `tasklog state` sets from `est`: `S` opus at high; `M`, `L` and unsized opus at xhigh; never below opus at high. A user-set `--model`/`--effort` on the row wins. Never `max`. |
 | Lookups | `Agent()` | `model: "sonnet"` |
 
-Hard cap, all modes: never more than 6 agents and workers live at once. The head keeps one slot for its lookups, so a batch is at most 5 workers.
-
 ## Voice - measure once per repo
 
 Read-only. Record the result as the `## Voice` block. Re-measure when the block is missing or the lead has 20+ commits newer than it.
@@ -185,7 +182,7 @@ A plan another session wrote into `tasklog` (`/ftl`, a plan file, a seed) become
 
 The head stays in this checkout and does not implement during a batch.
 
-1. **Size.** No `$FAN/plan.md` → Adopt first. Refs with no `tasklog` line gets one first, as Plan step 6 writes it. An explicit argument that is no row's code: with `issues: no`, stop and say so, or ask (§ Issues) when the user is plainly naming issues; *(issues: yes)* it is an issue number and gets a row first: read the issue, set `est` and `owns` from it and the code, write the row (§ State), measure Voice if the block is missing. Ready rows: `tasklog show $PLAN --json` rows in `planned`, sized, not listed by `tasklog gaps $PLAN`, every dep `merged`/`dropped`, or *(issues: yes)* its issue closed (`gh issue view N --json state -q .state`). Batch = ready rows with pairwise-disjoint `owns`; compare the globs, and containment is overlap (`src/api/**` contains `src/api/auth/**`, so those two serialize). `N = min(disjoint ready, 4)`, 2 when any row is `~L`. Explicit numbers override the pick up to 5, never the disjointness rule. Then across plans: a row whose `owns` overlaps a `building` row in `others`, or one whose `owns` is `?`, defers the same way, because that file is under another session's hands right now; a `review` row there is an open PR, so it is a rebase for whoever merges second, not a block, exactly as within a lane. One ready row → Inline below, not a batch. Report the pick (`Fanning 3: T1 T3 T5; deferred T2 (dep T1), T4 (owns overlaps T3), T6 (owns overlaps chat-parts L4)`) with `others` under it, one OK.
+1. **Size.** No `$FAN/plan.md` → Adopt first. Refs with no `tasklog` line gets one first, as Plan step 6 writes it. An explicit argument that is no row's code: with `issues: no`, stop and say so, or ask (§ Issues) when the user is plainly naming issues; *(issues: yes)* it is an issue number and gets a row first: read the issue, set `est` and `owns` from it and the code, write the row (§ State), measure Voice if the block is missing. Ready rows: `tasklog show $PLAN --json` rows in `planned`, sized, not listed by `tasklog gaps $PLAN`, every dep `merged`/`dropped`, or *(issues: yes)* its issue closed (`gh issue view N --json state -q .state`). Batch = ready rows with pairwise-disjoint `owns`; compare the globs, and containment is overlap (`src/api/**` contains `src/api/auth/**`, so those two serialize). Explicit numbers override the pick, never the disjointness rule. Then across plans: a row whose `owns` overlaps a `building` row in `others`, or one whose `owns` is `?`, defers the same way, because that file is under another session's hands right now; a `review` row there is an open PR, so it is a rebase for whoever merges second, not a block, exactly as within a lane. One ready row → Inline below, not a batch. Report the pick (`Fanning 3: T1 T3 T5; deferred T2 (dep T1), T4 (owns overlaps T3), T6 (owns overlaps chat-parts L4)`) with `others` under it, one OK.
 2. **Brief.** `tasklog brief $PLAN NN` per row: it is the worker's whole hand-off. A brief that would leave a zero-context reader guessing - no done-when, an unverified name, an edge case with no outcome - gets a new brief event now (§ State); the latest wins.
 3. **Claim.** Branch `<code>-<slug>` (`<issue>-<slug>` when `issues: yes`) unless Voice measured another shape; lowercase the code if the lead's branches are lowercase. Per row: `git ls-remote --exit-code --heads origin <branch>` exits 2, `gh pr list --head <branch> --state open` is empty, and *(issues: yes)* `gh pr list --search <issue> --state open` is empty. The gate re-checks both at worktree creation; doing it here keeps the prompts in one pane.
 4. **Worktrees.** `git pull --ff-only` in this checkout (allowed outright; it fetches everything, and the fast-forward applies only to the current branch). Then per row, approval-gated:
@@ -243,7 +240,7 @@ The head stays in this checkout and does not implement during a batch.
 1. `tasklog brief $PLAN NN`: its state and its last events. `PANE GONE` with the row still `building` → read the events, then re-open the pane as Spawn does, or hand the row to the human.
 2. **Blocked.** The `blocked` event says why. Answer it in the pane, one line: `tmux send-keys -t <pane> -l '<answer>'`, `sleep 1`, `tmux send-keys -t <pane> Enter`. Or re-scope (a new brief event, then the answer), or take the row back: `tmux kill-pane -t <pane>`, `tasklog state $PLAN NN planned`, touch `batch/NN.closed`. `context ceiling` → kill the pane and open a fresh one in the row's worktree as Spawn does, same line; it resumes from the row's `progress` event.
 3. **Handoff.** The event holds the PR URL and verdict. Scope: `git -C <wt> diff --name-only origin/HEAD...HEAD` against `owns`; a file outside is rework even when correct, since it voids the disjointness the batch was sized on. Voice: `gh pr view <url> --json title,body` against the Voice block and the never-list, `gh pr edit` (approval-gated) if off. Rework: one line in the pane, `<what and why>, then /ftl ship`.
-4. **Verdict.** `ready` → `gh pr merge <url> --squash --match-head-commit <sha>` (sha from `gh pr view <url> --json headRefOid -q .headRefOid`) joins the merge queue (§ Run), the pane closes (`tmux kill-pane -t <pane>`), freeing its slot, and `batch/NN.closed`. Any other verdict → hand that row to the human and touch `batch/NN.closed`; the rest of the run goes on. Landing is the human's; the row turns `merged` at the next reconcile.
+4. **Verdict.** `ready` → `gh pr merge <url> --squash --match-head-commit <sha>` (sha from `gh pr view <url> --json headRefOid -q .headRefOid`) joins the merge queue (§ Run), the pane closes (`tmux kill-pane -t <pane>`), and `batch/NN.closed`. Any other verdict → hand that row to the human and touch `batch/NN.closed`; the rest of the run goes on. Landing is the human's; the row turns `merged` at the next reconcile.
 
 ## Inline - `/fan NN`
 
@@ -279,8 +276,6 @@ One task, in this session. Check its brief (Fan out 2) and claim it (3), then in
    - `OPEN DIRTY` or `OPEN BEHIND` → `pr-wait <url>` in the background to confirm; on `1` or `2`, send `/ftl ship` to the row's pane, or, its pane closed, open one in the row's worktree as Fan out 6 does and send `/ftl --row $PLAN NN ship`. Add the code to `rows`; its `ROW` line is handled as On each event.
 4. **Stop** only when: every row is `merged` or `dropped` (§ Close); every row left is `blocked`, handed to the human, or waits on a decision; or the context budget is hit. Print what is left per row, and the merge queue.
 
-Never more workers live than the hard cap; a re-ship pane counts.
-
 ## `--adjust`
 
 No `plan.md` in `$FAN` → adopt a lane: `head -1 "$LANES"/*/plan.md`, ask which (one whose head still runs is not a candidate), then `FAN=$LANES/<id>`. A `newchat` prompt that names the lane path skips the question.
@@ -304,5 +299,5 @@ At 25% of the context window, wind down: finish the current step and make sure `
 ## When not to use
 
 - The repo's rules keep agents off `gh` entirely → `/ftl`, where the human runs every issue and PR command.
-- One PR of work, no plan worth keeping → `/slice`.
-- No `gh` auth for this remote → fix auth first, or `/slice`.
+- One PR of work, no plan worth keeping → `/ftl "<task>" --ship`.
+- No `gh` auth for this remote → fix auth first, or `/ftl "<task>"`, which leaves push and PR to the human.

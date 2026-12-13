@@ -8,7 +8,7 @@ The prompt lives in a file, never on screen: write it, print its path, and nothi
 Structure, in order:
 
 1. **The task** — one line, imperative, with issue/PR numbers and where to read them (`gh issue view N`). Name the parent epic if there is one.
-2. **Where** — when the task continues work this session did on a branch, one line: `Branch <branch> in <absolute checkout path>; work there.` The checkout is where this session edited and committed, which can differ from `$PWD`. Resolve it with `git -C "$(dirname <a file you edited>)" rev-parse --show-toplevel`, and `branch --show-current` the same way. Omit the line when that branch is the default branch or HEAD is detached, when nothing was edited, and outside a repo: the Standing rules' branch-first applies instead.
+2. **Where** — when the task continues work this session did on a branch, one line: `Branch <branch> in <absolute checkout path>; work there.` The checkout is where this session edited and committed, which can differ from `$PWD`. Resolve it with `git -C "$(dirname <a file you edited>)" rev-parse --show-toplevel`, and `branch --show-current` the same way. Omit the line when that branch is the default branch or HEAD is detached, when nothing was edited, and outside a repo: the global branch-first rule applies instead.
 3. **"Context a fresh read won't give you:"** — the payload. Only facts the new session cannot derive from the repo, the issues, or the docs. When the task is a plan's task and `tasklog plan list all` has a row for that plan, start from `tasklog brief <plan> <code>`: the prompt names that command, and the section adds only what the brief's plan section, state, row brief, progress, decisions and events leave out. Then:
    - decisions settled in conversation, stated as settled (with the why in one clause, e.g. "no palette value changes — values are #261's, blocked on the brand owner")
    - exact values, measurements, or names established during the session
@@ -16,7 +16,7 @@ Structure, in order:
    - file:line anchors for the places the work starts
    - invariants to preserve that aren't written down anywhere
 4. **Gates** — the tests/lint/checks that define done.
-5. **Standing rules** — exactly these, nothing added; commit and PR body conventions come from the repo and /ftl, never the brief: keep output as concise as possible: lead with the result, no preamble, no recaps, shortest response that fully answers. Branch first, never work on main. git and gh reads are fine without asking; every git write and every mutating gh command needs the user's approval individually.
+5. **Standing rules** — exactly these, nothing added; commit and PR body conventions come from the repo and /ftl, never the brief: keep output as concise as possible: lead with the result, no preamble, no recaps, shortest response that fully answers.
 6. **After-merge reminders** — comments to post, people to ping, follow-up issues.
 
 Rules:
@@ -35,7 +35,7 @@ Drop `--spawn` and a following `--replace` from `$ARGUMENTS`; the rest is the ta
 
 ## `--spawn`
 
-4. Invoke the `spawn` skill with the argument `--cwd "<Where's checkout path>" --fresh Read <absolute file path> and do the task in it.` `--cwd` starts the new `claude` in that checkout, so the tmux status line, which names each window by its `pane_current_path`, shows it; a `cd` in this session cannot move it. Drop `--cwd` when the prompt has no Where line. Under `--replace`, add `--pane` so the successor opens beside this pane, in the same window, and takes it over once this pane closes, and `--same` so it runs this session's exact model and effort. `--fresh` stops spawn from adding a handoff pickup that would compete with this task. The spawned session counts toward the 6-worker cap.
+4. Invoke the `spawn` skill with the argument `--cwd "<Where's checkout path>" Read <absolute file path> and do the task in it.` `--cwd` starts the new `claude` in that checkout, so the tmux status line, which names each window by its `pane_current_path`, shows it; a `cd` in this session cannot move it. Drop `--cwd` when the prompt has no Where line. Under `--replace`, add `--pane` so the successor opens beside this pane, in the same window, and takes it over once this pane closes, and `--same` so it runs this session's exact model and effort.
 5. Print the file path, then spawn's report: its window target, or its failure.
 
 ## `--replace`
