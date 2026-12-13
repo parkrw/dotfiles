@@ -20,9 +20,6 @@ trust_level = "trusted"
 [projects."/Users/pwilliams"]
 trust_level = "trusted"
 
-[projects."/Users/pwilliams/dr-docs"]
-trust_level = "trusted"
-
 [projects."/Users/pwilliams/.claude"]
 trust_level = "trusted"
 

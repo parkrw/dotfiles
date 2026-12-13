@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tmux-seshs.sh [dir]: pick a directory with fzf, or take dir, and switch to its tmux session.
-# Extra picker roots: one directory per line in ${XDG_CONFIG_HOME:-~/.config}/tmux-seshs/roots; # lines are skipped.
+# Extra picker roots: one directory per line in ${XDG_CONFIG_HOME:-~/.config}/tmux-seshs/roots; blank and # lines and missing directories are skipped.
 
 if [[ $# -eq 1 ]]; then
   selected=$1
@@ -19,6 +19,7 @@ else
   roots_file=${XDG_CONFIG_HOME:-$HOME/.config}/tmux-seshs/roots
   if [[ -f $roots_file ]]; then
     while IFS= read -r root || [[ -n $root ]]; do
+      root=${root%$'\r'}
       [[ $root =~ ^[[:space:]]*(#|$) ]] && continue
       roots+=("${root/#\~/$HOME}")
     done <"$roots_file"
