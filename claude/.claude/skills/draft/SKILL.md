@@ -52,7 +52,7 @@ Read what the rows will touch; grep-verify every `file:line`. Split as `/fan` Pl
 
 ## 3. Write the plan file
 
-In exactly this shape, the one `tasklog plan import` reads. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`.
+In exactly this shape, the one `tasklog plan import` reads. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`. `effort`: `xhigh` for a row `/fan` § Model tiers names (`~/.claude/skills/fan/SKILL.md`), `high` otherwise.
 
 ```markdown
 # <Title>
@@ -73,6 +73,7 @@ Out of scope: <one line>
 
 - est: S
 - owns: src/api/** test/api/**
+- effort: high
 - deps: -
 
 ## Briefs

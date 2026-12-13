@@ -51,10 +51,10 @@
 # the plan uses issues at all. An open row missing est or owns gets a stderr
 # line naming them, so every plan stays ready to fan.
 #
-# Every row carries the model and effort its task launches at, filled on
-# each write from its size, correctness first: S runs opus at high, M, L and
-# an unsized row opus at xhigh. --model and --effort override, never below
-# opus at high. An event of kind model is refused and brief hides old ones,
+# Every row carries the model and effort its task launches at: opus at high
+# whatever its size. xhigh is for a row whose risk earns it, which the
+# planner sets with --effort or an effort: line, since size does not tell.
+# --model and --effort override, never below opus at high. An event of kind model is refused and brief hides old ones,
 # so the row is the only place a session reads them from.
 #
 # An event of kind brief is the row's hand-off to the session that builds it:
@@ -70,7 +70,8 @@
 #
 # plan import writes a whole plan from its file, the shape /draft has plan
 # mode write: a # title; ## Rows with a ### <code> <slug> heading per row,
-# each with est:, owns: and deps: lines; ## Briefs with a ### <code> brief
+# each with est:, owns: and deps: lines and an optional effort: line, high
+# when absent; ## Briefs with a ### <code> brief
 # heading per row, holding a Done when line; ## Decisions, bullets. It checks
 # the whole file first and refuses, writing nothing, on any gap or on a row
 # already past planned, then writes the plan, each changed row's brief and
@@ -119,7 +120,7 @@ BRIEF_EVENTS = 10
 ESTS = ["S", "M", "L"]
 MODELS = ["opus", "fable"]
 EFFORTS = ["high", "xhigh"]
-RUN_BY_EST = {"S": ("opus", "high"), "M": ("opus", "xhigh"), "L": ("opus", "xhigh"), None: ("opus", "xhigh")}
+RUN = ("opus", "high")
 FAN_FIELDS = ("est", "owns")
 OPEN_STATES = [s for s in STATES if s not in ("merged", "dropped")]
 # Kept in step with the header's kinds line, which help prints.
@@ -469,7 +470,7 @@ def cmd_plan(db, ctx, argv):
                 "plan rm <slug>")
 
 
-DRAFT_FIELD = re.compile(r"^\s*[-*]?\s*(est|owns|deps):\s*(.*?)\s*$", re.I)
+DRAFT_FIELD = re.compile(r"^\s*[-*]?\s*(est|owns|deps|effort):\s*(.*?)\s*$", re.I)
 DONE_WHEN = re.compile(r"(?im)^\s*(?:[-*]\s*)?\**done when\b")
 ROW_HEADING = re.compile(r"^([A-Za-z]+\d+)\s+\S")
 BRIEF_HEADING = re.compile(r"^([A-Za-z]+\d+)\s+brief$", re.I)
@@ -570,6 +571,8 @@ def import_rows(db, ctx, slug, path, lines, a):
     for code, f in rows.items():
         if f.get("est") not in ESTS:
             problems.append(f"{code}: est must be one of {'|'.join(ESTS)}, not {f.get('est')!r}")
+        if f.setdefault("effort", RUN[1]) not in EFFORTS:
+            problems.append(f"{code}: effort must be one of {'|'.join(EFFORTS)}, not {f['effort']!r}")
         if f.get("owns", "").lower() in NO_DEPS:
             problems.append(f"{code}: owns must name the globs it writes")
         f["deps"] = [] if f.get("deps", "").lower() in NO_DEPS else f["deps"].split()
@@ -597,7 +600,8 @@ def import_rows(db, ctx, slug, path, lines, a):
             "SELECT text FROM events WHERE plan = ? AND code = ? AND kind = 'brief' ORDER BY ts DESC, id DESC LIMIT 1",
             (plan["id"], code)).fetchone()
         same = r is not None and brief is not None and brief["text"] == briefs[code] and \
-            (r["ref"], r["est"], r["owns"], r["deps"]) == (f["ref"], f["est"], f["owns"], " ".join(f["deps"]) or None)
+            (r["ref"], r["est"], r["owns"], r["deps"], r["effort"]) == \
+            (f["ref"], f["est"], f["owns"], " ".join(f["deps"]) or None, f["effort"])
         out.append({"code": code, "action": "new" if r is None else "same" if same else "update",
                     "est": f["est"], "owns": f["owns"], "deps": " ".join(f["deps"])})
     known = set() if plan is None else {d["text"] for d in db.execute(
@@ -622,7 +626,7 @@ def import_rows(db, ctx, slug, path, lines, a):
                    (ts, plan["id"], code, briefs[code], ctx["session"]))
         fields = dict.fromkeys(("branch", "worktree", "pr", "head", "subject", "issue", "model", "effort"))
         fields.update(ref=f["ref"], est=f["est"], owns=f["owns"], deps=" ".join(f["deps"]) or None)
-        put_row(db, ctx, plan, code, "planned", fields, argparse.Namespace(est=f["est"], model=None, effort=None), ts)
+        put_row(db, ctx, plan, code, "planned", fields, argparse.Namespace(model=None, effort=f["effort"]), ts)
         if not f["deps"]:
             db.execute("UPDATE prs SET deps = NULL WHERE plan = ? AND code = ?", (plan["id"], code))
     for d in fresh:
@@ -728,14 +732,9 @@ def refuse_unplanned(db, plan, code, ref, state, new):
         raise Usage(f"refused: {slug} {code} cannot {what} without {', '.join(missing)}")
 
 
-# A run the row's size picked follows the size when it changes; a run set with
-# --model or --effort stays until one of them is passed again.
+# A run set with --model or --effort stays until one of them is passed again.
 def pick_run(old, a):
-    est = a.est or (old and old["est"])
-    if old is None or old["model"] is None or (old["model"], old["effort"]) == RUN_BY_EST[old["est"]]:
-        model, effort = RUN_BY_EST[est]
-    else:
-        model, effort = old["model"], old["effort"]
+    model, effort = (old["model"], old["effort"]) if old and old["model"] else RUN
     return a.model or model, a.effort or effort
 
 
