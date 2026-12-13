@@ -3,7 +3,6 @@
 # concurrent sessions append rows instead of rewriting a shared PLAN.md.
 #
 #   tasklog <command>  the log whose origin patterns match the cwd's repo
-#   cklog  <command>   the ck log, when the config names one; vanlog likewise
 #
 # --help prints the command lines below; <command> --help prints that one's.
 #
@@ -82,7 +81,7 @@
 #
 # The logs are named in ${TASKLOG_CONFIG:-~/.config/tasklog/logs.json}, a
 # JSON object of name to origin patterns, * standing for one path segment:
-# {"ck": ["github.com/CloudKey-io/*"]}. Each name is a separate DB,
+# {"work": ["github.com/acme-co/*"]}. Each name is a separate DB,
 # <name>.db, and the first name in file order with a matching pattern owns
 # the cwd's repo. Invoked as <name>log, tasklog takes that name first and
 # refuses (exit 2) a repo its patterns do not match; a name the config lacks

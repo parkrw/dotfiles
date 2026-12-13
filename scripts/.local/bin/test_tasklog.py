@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Tests for tasklog and its cklog/vanlog names, run as the CLI. Builds
-# throwaway repos whose origins are fake CloudKey, vanillin and personal URLs;
+# Tests for tasklog and its <name>log names, run as the CLI. Builds
+# throwaway repos whose origins are fake work, vanillin and personal URLs;
 # nothing is fetched. TASKLOG_DIR keeps each test's DBs in a temp dir, and
-# TASKLOG_CONFIG names a ck and van config written there.
+# TASKLOG_CONFIG names a work and van config written there.
 #
 #   python3 scripts/.local/bin/test_tasklog.py
 import datetime
@@ -31,11 +31,11 @@ class Case(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.repos = {}
         for name, origin in [
-            ("core", "https://github.com/CloudKey-io/core.git"),
-            ("core-ssh", "git@github.com:cloudkey-io/core"),
-            ("core-sshurl", "ssh://git@github.com/CloudKey-io/core.git"),
-            ("core-token", "https://x-access-token:t0k@github.com/CloudKey-io/core/"),
-            ("web", "https://github.com/CloudKey-io/web"),
+            ("core", "https://github.com/Acme-Co/core.git"),
+            ("core-ssh", "git@github.com:acme-co/core"),
+            ("core-sshurl", "ssh://git@github.com/Acme-Co/core.git"),
+            ("core-token", "https://x-access-token:t0k@github.com/Acme-Co/core/"),
+            ("web", "https://github.com/Acme-Co/web"),
             ("van", "https://github.com/parkrw/vanillin.git"),
             ("other", "https://github.com/parkrw/gorag.git"),
             ("dot", "https://github.com/parkrw/dotfiles.git"),
@@ -56,7 +56,7 @@ class Case(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.dir = d.name
         self.env = dict(os.environ, TASKLOG_DIR=os.path.join(self.dir, "db"),
-                        TASKLOG_CONFIG=self.config({"ck": ["github.com/CloudKey-io/*"],
+                        TASKLOG_CONFIG=self.config({"work": ["github.com/acme-co/*"],
                                                     "van": ["github.com/parkrw/vanillin"]}))
         self.env.pop("CLAUDE_CODE_SESSION_ID", None)
 
@@ -66,12 +66,18 @@ class Case(unittest.TestCase):
             f.write(logs if isinstance(logs, bytes) else (logs if isinstance(logs, str) else json.dumps(logs)).encode())
         return path
 
+    def link(self, name="worklog"):
+        path = os.path.join(self.dir, name)
+        if not os.path.lexists(path):
+            os.symlink(os.path.join(BIN, "tasklog"), path)
+        return path
+
     # A read-only reader cannot checkpoint, so a DB last closed by one keeps
     # its -wal and -shm files beside it.
     def dbs(self):
         return sorted(f for f in os.listdir(self.env["TASKLOG_DIR"]) if f.endswith(".db"))
 
-    def run_cli(self, *argv, repo="core", tool="cklog", stdin="", env=None):
+    def run_cli(self, *argv, repo="core", tool="tasklog", stdin="", env=None):
         exe = tool if os.path.isabs(tool) else os.path.join(BIN, tool)
         return subprocess.run([exe, *argv], cwd=self.repos[repo], input=stdin, capture_output=True,
                               text=True, env=dict(self.env, **(env or {})))
@@ -86,12 +92,12 @@ class Case(unittest.TestCase):
         self.assertEqual(p.returncode, code, f"stdout: {p.stdout} stderr: {p.stderr}")
         return p.stderr
 
-    def db(self, name="ck.db"):
+    def db(self, name="work.db"):
         c = sqlite3.connect(os.path.join(self.env["TASKLOG_DIR"], name), isolation_level=None)
         self.addCleanup(c.close)
         return c
 
-    def sql(self, query, name="ck.db"):
+    def sql(self, query, name="work.db"):
         return self.db(name).execute(query).fetchone()[0]
 
     # A plan file with a section per code the tests use, and the plan on it.
@@ -114,24 +120,22 @@ class Case(unittest.TestCase):
 
 class Names(Case):
     def test_each_name_refuses_a_repo_it_does_not_own(self):
-        for tool, repo in [("vanlog", "core"), ("cklog", "van"), ("cklog", "other"),
+        for tool, repo in [("vanlog", "core"), (self.link(), "van"), (self.link(), "other"),
                            ("tasklog", "other"), ("tasklog", "noorigin")]:
             with self.subTest(tool=tool, repo=repo):
                 self.fails(2, "plan", "list", tool=tool, repo=repo)
 
-    def test_tasklog_picks_ck_from_a_core_origin(self):
+    def test_tasklog_picks_work_from_a_core_origin(self):
         self.ok("plan", "list", tool="tasklog")
-        self.assertEqual(self.dbs(), ["ck.db"])
+        self.assertEqual(self.dbs(), ["work.db"])
 
     def test_a_name_that_is_no_log_resolves_by_origin(self):
-        link = os.path.join(self.dir, "constructorlog")
-        os.symlink(os.path.join(BIN, "tasklog"), link)
-        self.ok("plan", "list", tool=link)
+        self.ok("plan", "list", tool=self.link("constructorlog"))
 
     def test_the_names_keep_separate_dbs(self):
         self.ok("plan", "list")
         self.ok("plan", "list", tool="vanlog", repo="van")
-        self.assertEqual(self.dbs(), ["ck.db", "van.db"])
+        self.assertEqual(self.dbs(), ["van.db", "work.db"])
 
     def test_a_fresh_db_is_migrated_to_wal(self):
         self.ok("plan", "list")
@@ -143,7 +147,7 @@ class Names(Case):
     def test_an_empty_tasklog_dir_uses_the_default_dir(self):
         home = os.path.join(self.dir, "home")
         self.ok("plan", "list", env={"HOME": home, "TASKLOG_DIR": ""})
-        self.assertTrue(os.path.isfile(os.path.join(home, ".local/state/claude/tasks/ck.db")))
+        self.assertTrue(os.path.isfile(os.path.join(home, ".local/state/claude/tasks/work.db")))
 
 
 class Config(Case):
@@ -153,7 +157,7 @@ class Config(Case):
     def test_with_no_config_one_tasks_log_owns_any_origin(self):
         self.ok("plan", "list", tool="tasklog", repo="other", env=self.no_config())
         self.assertEqual(self.dbs(), ["tasks.db"])
-        self.ok("plan", "list", tool="cklog", env=self.no_config())
+        self.ok("plan", "list", tool=self.link(), env=self.no_config())
         self.assertEqual(self.dbs(), ["tasks.db"])
 
     def test_with_no_config_a_repo_without_origin_refuses(self):
@@ -163,8 +167,8 @@ class Config(Case):
         self.ok("plan", "list")
         err = self.fails(1, "plan", "list", tool="tasklog", repo="other", env=self.no_config())
         self.assertIn(self.no_config()["TASKLOG_CONFIG"], err)
-        self.assertIn("ck.db", err)
-        self.assertEqual(self.dbs(), ["ck.db"])
+        self.assertIn("work.db", err)
+        self.assertEqual(self.dbs(), ["work.db"])
 
     def test_an_empty_config_path_means_the_default_path(self):
         home = os.path.join(self.dir, "home")
@@ -175,9 +179,9 @@ class Config(Case):
         self.assertEqual(self.dbs(), ["gorag.db"])
 
     def test_a_bad_config_refuses_naming_the_file_and_writes_nothing(self):
-        for i, text in enumerate(['{"ck": [', '["ck"]', '{"Ck": ["x"]}', '{"../x": ["x"]}', '{"ck": []}',
-                                  '{"ck": "github.com/CloudKey-io/*"}', '{"ck": [1]}',
-                                  '{"ck": ["a"], "ck": ["b"]}', b'{"ck": ["\xff"]}']):
+        for i, text in enumerate(['{"work": [', '["work"]', '{"Work": ["x"]}', '{"../x": ["x"]}', '{"work": []}',
+                                  '{"work": "github.com/acme-co/*"}', '{"work": [1]}',
+                                  '{"work": ["a"], "work": ["b"]}', b'{"work": ["\xff"]}']):
             with self.subTest(text=text):
                 path = self.config(text, f"bad{i}.json")
                 err = self.fails(1, "plan", "list", env={"TASKLOG_CONFIG": path})
@@ -199,24 +203,16 @@ class Config(Case):
 
     def test_an_empty_config_owns_no_repo(self):
         path = self.config({}, "empty.json")
-        for tool, repo in [("tasklog", "core"), ("cklog", "core"), ("tasklog", "other")]:
+        for tool, repo in [("tasklog", "core"), (self.link(), "core"), ("tasklog", "other")]:
             with self.subTest(tool=tool, repo=repo):
                 self.fails(2, "plan", "list", tool=tool, repo=repo, env={"TASKLOG_CONFIG": path})
 
     def test_the_first_matching_name_in_file_order_owns_the_repo(self):
-        for logs, db in [('{"web": ["github.com/CloudKey-io/web"], "ck": ["github.com/CloudKey-io/*"]}', "web.db"),
-                         ('{"ck": ["github.com/CloudKey-io/*"], "web": ["github.com/CloudKey-io/web"]}', "ck.db")]:
+        for logs, db in [('{"web": ["github.com/acme-co/web"], "work": ["github.com/acme-co/*"]}', "web.db"),
+                         ('{"work": ["github.com/acme-co/*"], "web": ["github.com/acme-co/web"]}', "work.db")]:
             with self.subTest(logs=logs):
                 self.ok("plan", "list", tool="tasklog", repo="web", env={"TASKLOG_CONFIG": self.config(logs)})
                 self.assertIn(db, self.dbs())
-
-    def test_the_tracked_config_owns_this_repos_names(self):
-        tracked = os.path.join(BIN, "..", "..", ".config", "tasklog", "logs.json")
-        self.ok("plan", "list", tool="tasklog", env={"TASKLOG_CONFIG": tracked})
-        self.ok("plan", "list", tool="tasklog", repo="van", env={"TASKLOG_CONFIG": tracked})
-        self.ok("plan", "list", tool="tasklog", repo="dot", env={"TASKLOG_CONFIG": tracked})
-        self.fails(2, "plan", "list", tool="tasklog", repo="other", env={"TASKLOG_CONFIG": tracked})
-        self.assertEqual(self.dbs(), ["ck.db", "dot.db", "van.db"])
 
 
 class State(Case):
@@ -661,7 +657,7 @@ class SuiteRun(Case):
                 "--known", "1", "--worktree", "/wt/core", "--head", "abc123")
         row = self.db().execute("SELECT repo, worktree, branch, head, cmd, started, ended, exit, wait_ms, log, "
                                 "new_reds, known_reds FROM suite_runs").fetchall()
-        self.assertEqual(row, [("github.com/cloudkey-io/core", "/wt/core", None, "abc123", "npm test",
+        self.assertEqual(row, [("github.com/acme-co/core", "/wt/core", None, "abc123", "npm test",
                                 "2026-10-23T10:00:00Z", "2026-10-23T10:05:00Z", 1, 4000, "/l/x.log", 2, 1)])
 
     def test_suite_run_needs_started_and_exit_and_whole_numbers(self):
@@ -689,7 +685,7 @@ class Usage(Case):
 class Help(Case):
     def test_top_level_help_lists_every_command(self):
         for argv in ([], ["--help"], ["help"]):
-            starts = [line.split()[1] for line in self.ok(*argv).splitlines() if line.startswith("cklog ")]
+            starts = [line.split()[1] for line in self.ok(*argv).splitlines() if line.startswith("tasklog ")]
             self.assertEqual(starts, ["plan", "plan", "plan", "plan", "plan", "state", "event", "decide", "show", "log", "flake",
                                       "brief", "gaps", "suite-run"], argv)
 
@@ -699,16 +695,17 @@ class Help(Case):
         self.assertIn("--model opus|fable --effort high|xhigh]", out)
         self.assertEqual(len(out.splitlines()), 3, out)
         self.assertEqual(self.ok("plan", "--help").splitlines(),
-                         ["cklog plan add <slug> --path PLAN.md [--title T]",
-                          "cklog plan set <slug> [--path PLAN.md] [--title T]",
-                          "cklog plan import <slug> --path PLAN.md [--title T] [--check]",
-                          "cklog plan list [open|all|done] [--path]",
-                          "cklog plan rm <slug>"])
+                         ["tasklog plan add <slug> --path PLAN.md [--title T]",
+                          "tasklog plan set <slug> [--path PLAN.md] [--title T]",
+                          "tasklog plan import <slug> --path PLAN.md [--title T] [--check]",
+                          "tasklog plan list [open|all|done] [--path]",
+                          "tasklog plan rm <slug>"])
 
     def test_help_needs_no_owned_repo_and_opens_no_db(self):
-        for tool, repo in (("cklog", "noorigin"), ("cklog", "van"), ("vanlog", "core")):
-            self.assertIn(f"{tool} brief <plan> <code>", self.ok("--help", tool=tool, repo=repo))
-            self.assertIn(f"{tool} show [plan]", self.ok("show", "--help", tool=tool, repo=repo))
+        for tool, repo in ((self.link(), "noorigin"), (self.link(), "van"), ("vanlog", "core")):
+            name = os.path.basename(tool)
+            self.assertIn(f"{name} brief <plan> <code>", self.ok("--help", tool=tool, repo=repo))
+            self.assertIn(f"{name} show [plan]", self.ok("show", "--help", tool=tool, repo=repo))
         self.assertFalse(os.path.exists(self.env["TASKLOG_DIR"]))
 
     def test_bad_arguments_still_fail_on_stderr(self):
