@@ -75,6 +75,17 @@
 # personal ones. Plans and flakes belong to the cwd's repo, so every worktree
 # of a repo shares them.
 #
+# The DBs live in ${TASKLOG_DIR:-~/.local/state/claude/tasks}. help, --help
+# and no arguments print the usage before any repo check or DB open. A ref
+# matches a heading as whole words, case-insensitively, outside fenced code.
+# newchat writes the progress events brief prints. /fan uses tasklog as its
+# task table and adopts the repo's open plan by default. rename-plans.sh, a
+# Stop hook, carries a renamed plan file's path in every log.
+#
+# As core's apps/api/src/db.js: write commands open a writer that sets WAL
+# and migrates, read commands a read-only reader, which first migrates a DB
+# an older tasklog left behind.
+#
 # Python 3.9 stdlib only: macOS ships 3.9, and Ubuntu server and minimal
 # images ship python3 with sqlite3, so it runs with nothing installed.
 import argparse
