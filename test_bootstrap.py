@@ -49,7 +49,7 @@ class Case(unittest.TestCase):
             os.makedirs(os.path.join(self.home, rel), exist_ok=True)
 
     def ready(self):
-        self.mkdirs(".claude", ".codex", ".oh-my-zsh", ".config/git", ".local")
+        self.mkdirs(".claude/hooks", ".codex/rules", ".oh-my-zsh", ".config/git", ".local")
         with open(os.path.join(self.home, ".config/git/ignore"), "w") as f:
             f.write(".DS_Store\n.claude-remote-off\n.claude-merge-off\n.claude-ftl\n")
         subprocess.run([REAL_GIT, "config", "--file", self.gitconfig, "core.hooksPath",
@@ -85,7 +85,8 @@ class CheckTest(Case):
         self.assertEqual(len(subjects), len(set(subjects)))
         for name in ["stow", "git", "jq", *TOOLS]:
             self.assertIn(name, subjects)
-        for rel in [".claude", ".codex", ".oh-my-zsh", ".config", ".config/git", ".local"]:
+        for rel in [".claude", ".claude/hooks", ".codex", ".codex/rules", ".oh-my-zsh", ".config", ".config/git",
+                    ".local"]:
             self.assertIn(f"~/{rel} is a real directory", subjects)
         self.assertIn("python3 >= 3.9 (3.9)", subjects)
         self.assertEqual(self.stow_calls(), [])
@@ -137,14 +138,14 @@ class CheckTest(Case):
         self.assertEqual(code, 0, lines)
         subjects = [ln.split(None, 1)[1] for ln in lines]
         self.assertEqual(subjects, ["stow", "git", "jq", "python3 >= 3.9 (3.9)", "claude", "gh", "node",
-                                    "~/.claude is a real directory"])
+                                    "~/.claude is a real directory", "~/.claude/hooks is a real directory"])
 
     def test_a_state_dir_that_is_absent_or_a_symlink_is_wrong(self):
         self.ready()
         for rel, fix in [(".claude", "run claude once to create it"), (".codex", "run codex once to create it"),
                          (".oh-my-zsh", "ohmyzsh/master/tools/install.sh")]:
             with self.subTest(rel=rel, state="absent"):
-                os.rmdir(os.path.join(self.home, rel))
+                shutil.rmtree(os.path.join(self.home, rel))
                 code, lines, _ = self.run_cli("--check")
                 self.assertEqual(code, 1)
                 ln = self.line(lines, f"~/{rel} is a real directory")
@@ -158,6 +159,16 @@ class CheckTest(Case):
                 self.assertIn(f"it is a symlink: rm ~/{rel}", self.line(lines, f"~/{rel} is a real directory"))
                 os.remove(os.path.join(self.home, rel))
                 os.mkdir(os.path.join(self.home, rel))
+
+    def test_an_absent_hooks_or_rules_dir_inside_a_real_state_dir_is_wrong(self):
+        self.ready()
+        for pkg, rel in [("claude", ".claude/hooks"), ("codex", ".codex/rules")]:
+            with self.subTest(rel=rel):
+                os.rmdir(os.path.join(self.home, rel))
+                code, lines, _ = self.run_cli("--check", pkg)
+                self.assertEqual(code, 1)
+                self.assertEqual(self.line(lines, f"~/{rel} is a real directory"),
+                                 f"wrong   ~/{rel} is a real directory - it is absent: mkdir ~/{rel}")
 
     def test_a_file_where_a_state_dir_belongs_is_wrong(self):
         self.ready()
@@ -229,12 +240,20 @@ class StowTest(Case):
 
     def test_a_dangling_state_dir_link_refuses_the_stow(self):
         self.ready()
-        os.rmdir(os.path.join(self.home, ".claude"))
+        shutil.rmtree(os.path.join(self.home, ".claude"))
         os.symlink(os.path.join(self.home, "gone"), os.path.join(self.home, ".claude"))
         code, lines, _ = self.run_cli("claude")
         self.assertEqual(code, 1)
         self.assertIn("it is a symlink: rm ~/.claude", self.line(lines, "~/.claude is a real directory"))
         self.assertEqual(self.stow_calls(), [])
+
+    def test_claude_without_a_hooks_dir_is_refused_so_stow_never_links_it_into_the_repo(self):
+        self.ready()
+        os.rmdir(os.path.join(self.home, ".claude/hooks"))
+        code, _, _ = self.run_cli("claude")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.stow_calls(), [])
+        self.assertEqual(os.listdir(os.path.join(self.home, ".claude")), [])
 
     def test_one_refused_package_refuses_the_whole_run(self):
         self.mkdirs(".config")
@@ -258,6 +277,14 @@ class StowTest(Case):
         self.assertEqual(self.line(lines, "~/.config/karabiner"),
                          "wrong   ~/.config/karabiner is absent or this repo's link - it is a real directory: "
                          "mv ~/.config/karabiner ~/.config/karabiner.bak")
+        self.assertEqual(self.stow_calls(), [])
+
+    def test_karabiner_refuses_a_file_and_calls_it_a_file(self):
+        self.ready()
+        open(os.path.join(self.home, ".config/karabiner"), "w").close()
+        code, lines, _ = self.run_cli("karabiner")
+        self.assertEqual(code, 1)
+        self.assertIn("it is a file: mv ~/.config/karabiner", self.line(lines, "~/.config/karabiner"))
         self.assertEqual(self.stow_calls(), [])
 
     def test_karabiner_refuses_a_link_to_another_checkout(self):
@@ -325,12 +352,13 @@ class RealStowTest(Case):
 
     def test_a_second_run_after_a_stow_gives_the_same_result(self):
         self.ready()
-        pkgs = ["claude", "karabiner", "nvim", "tmux", "zsh"]
+        pkgs = ["claude", "codex", "karabiner", "nvim", "tmux", "zsh"]
         first = self.run_cli(*pkgs)
         self.assertEqual(first[0], 0, first)
         self.assertEqual(os.path.realpath(os.path.join(self.home, ".config/karabiner")),
                          os.path.join(REPO, "karabiner/.config/karabiner"))
-        self.assertFalse(os.path.islink(os.path.join(self.home, ".claude")))
+        for rel in [".claude", ".claude/hooks", ".codex", ".codex/rules"]:
+            self.assertFalse(os.path.islink(os.path.join(self.home, rel)), rel)
         second = self.run_cli(*pkgs)
         self.assertEqual(second[:2], first[:2])
         code, lines, _ = self.run_cli("--check", *pkgs)
