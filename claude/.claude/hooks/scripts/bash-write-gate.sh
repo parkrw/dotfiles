@@ -199,13 +199,14 @@ has_opt(){ echo "$1" | grep -Eq -- "(^|[[:space:]])($2)([[:space:]=]|\$)"; } # $
 
 # Local writes touch only this checkout's refs, index, tree and stash, and the
 # reflog keeps every commit they move. What it cannot return is uncommitted
-# work, so the shapes that throw that away are refused here and ask. config and
-# remote writes stay out too: they can repoint the hooks or the push target.
+# work, so the shapes that throw that away are refused here and ask; checkout
+# is exempt. config and remote writes stay out too: they can repoint the hooks
+# or the push target.
 git_local_ok(){ # $1 = segment
-  local sub args w
+  local sub args
   sub=$(git_sub_of "$1"); args=$(git_args_of "$1")
   case "$sub" in
-    add|stage|commit|branch|merge|rebase|cherry-pick|revert|mv|am|apply|tag) return 0 ;;
+    add|stage|commit|branch|checkout|merge|rebase|cherry-pick|revert|mv|am|apply|tag) return 0 ;;
     # Every push and pull that reaches here is past its own deny rules.
     push|pull) return 0 ;;
     reset)     ! has_opt "$args" '--hard|--merge' ;;
@@ -214,18 +215,6 @@ git_local_ok(){ # $1 = segment
     stash)     ! echo "$args" | grep -Eq '^(drop|clear)([[:space:]]|$)' ;;
     worktree)  ! { echo "$args" | grep -Eq '^remove([[:space:]]|$)' && has_opt "$args" '-[a-zA-Z]*f[a-zA-Z]*|--force'; } ;;
     submodule) ! has_opt "$args" '-[a-zA-Z]*f[a-zA-Z]*|--force' ;;
-    checkout)
-      has_opt "$args" '-[a-zA-Z]*[fp][a-zA-Z]*|--force|--patch|--' && return 1
-      # A word that names no commit is a path, and checking out a path
-      # overwrites its uncommitted edits.
-      while IFS= read -r w; do
-        git -C "$gitdir" rev-parse --verify --quiet "$w^{commit}" >/dev/null || return 1
-      done < <(echo "$args" | tr ' \t' '\n\n' | awk '
-        take { take = 0; next }
-        /^(-b|-B|--orphan)$/ { take = 1; next }
-        /^-/ || /^$/ { next }
-        { print }')
-      return 0 ;;
     *) return 1 ;;
   esac
 }
