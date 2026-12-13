@@ -1,0 +1,1 @@
+../../../../claude/.claude/hooks/scripts/review-docs.py

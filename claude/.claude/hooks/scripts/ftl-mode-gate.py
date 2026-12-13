@@ -18,7 +18,7 @@ import re
 import sys
 
 HOOKS = os.path.expanduser("~/.claude/hooks")
-SKILL_DIR = "~/.claude/skills/ftl"
+SKILL_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "skills", "ftl"))
 SHIP_MODES = {"ship", "task-ship"}
 COMPACTION = re.compile(r'"subtype"\s*:\s*"compact_boundary"|"isCompactSummary"\s*:\s*true')
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}

@@ -1,0 +1,1 @@
+../../../../claude/.claude/hooks/scripts/outcome-assert-gate.sh

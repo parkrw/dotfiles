@@ -20,7 +20,8 @@
 # silently skip that branch's gate.
 set -euo pipefail
 
-REVIEW="$HOME/.claude/hooks/scripts/review-branch.sh"
+REVIEW="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../hooks/scripts/review-branch.sh"
+[[ -f "$REVIEW" ]] || REVIEW="$HOME/.claude/hooks/scripts/review-branch.sh"
 
 die() { echo "claude-review: $1" >&2; exit 1; }
 

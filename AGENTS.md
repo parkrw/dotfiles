@@ -11,7 +11,7 @@ New scripts are Python 3, standard library only, written to run on 3.9 (macOS's 
 
 ## Architecture: Stow package layout
 
-Each top-level directory (`nvim/`, `tmux/`, `zsh/`, `omz/`, `git/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`) is a **GNU Stow package** whose internal path mirrors where it lands under `$HOME`. For example `nvim/.config/nvim/init.lua` is deployed to `~/.config/nvim/init.lua`. `docs/` is documentation, not a package.
+Each top-level directory (`nvim/`, `tmux/`, `zsh/`, `omz/`, `git/`, `scripts/`, `markdownlint/`, `claude/`, `codex/`, `karabiner/`) is a **GNU Stow package** whose internal path mirrors where it lands under `$HOME`. For example `nvim/.config/nvim/init.lua` is deployed to `~/.config/nvim/init.lua`. `docs/` is documentation and `plugins/` holds the Claude Code plugins that `.claude-plugin/marketplace.json` lists; neither is a package.
 
 `stow <pkg>` deploys a package from the repo root and `stow -D <pkg>` removes it. The deployed files are symlinks back into this repo, so editing a file here edits the live config.
 

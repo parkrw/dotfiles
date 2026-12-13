@@ -3,7 +3,7 @@
 # the measured repo state (branch, upstream, dirty counts) as context so the
 # model acts on measured state instead of remembered state.
 # Per-script kill switch: touch ~/.claude/hooks/.no-git-state-inject
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq

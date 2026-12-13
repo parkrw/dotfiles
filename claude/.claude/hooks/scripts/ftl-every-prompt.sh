@@ -8,7 +8,7 @@
 # skipped: it reads a diff with no Skill tool, so the instruction only spends
 # its capped tool calls.
 # Kill switch: ~/.claude/hooks/.no-ftl-every-prompt
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 [[ -z "${CLAUDE_REVIEWER:-}" ]] || exit 0

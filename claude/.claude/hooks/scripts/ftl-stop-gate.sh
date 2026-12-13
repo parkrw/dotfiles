@@ -22,7 +22,7 @@
 # turns. A prompt that changes the subject right after a resumable wait is
 # judged once: the hook cannot tell it from an answer.
 # Kill switch: ~/.claude/hooks/.no-ftl-stop-gate
-source "$HOME/.claude/hooks/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 check_disabled
 require_jq
