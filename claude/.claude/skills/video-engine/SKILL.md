@@ -1,7 +1,7 @@
 ---
 name: video-engine
 description: Make a product demo video from one HTML page and one score - numbered cuts animated with CSS, canvas or WebGL, stepped frame by frame in a headless browser, with music and sound effects synthesised from score.json, encoded to mp4 so every render is identical. Use when asked for a demo video, an animated walkthrough, a launch clip or a screen-recording-style promo of an app, or for music and sound effects on a video that already exists. Stills come from a capture script driving the real app; the page frames, zooms and captions them.
-allowed-tools: Bash(node ~/.claude/skills/video-engine/demo.mjs:*)
+allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/demo.mjs:*)
 ---
 
 # video-engine
@@ -9,8 +9,8 @@ allowed-tools: Bash(node ~/.claude/skills/video-engine/demo.mjs:*)
 A video is one directory holding a `score.json` and a `page.html`. `demo.mjs` synthesises the score to a wav, sets a single time value on the page for each frame, screenshots it, and pipes frames and sound to ffmpeg.
 
 ```bash
-node ~/.claude/skills/video-engine/demo.mjs <score|audio|fit|info|sheet|strip|motion|render|preview|lab> <dir> [options]
-node ~/.claude/skills/video-engine/demo.mjs help [command]
+node ${CLAUDE_SKILL_DIR}/demo.mjs <score|audio|fit|info|sheet|strip|motion|render|preview|lab> <dir> [options]
+node ${CLAUDE_SKILL_DIR}/demo.mjs help [command]
 ```
 
 Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options. Run one command at a time: two started together each launch a browser, and both hung.
@@ -263,7 +263,7 @@ When a text does not fit its hold, cut words or lengthen the cut by whole beats.
 
 ## Stills
 
-Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. Each video gets its own `capture.mjs` that imports `launch` from `~/.claude/skills/video-engine/browser.mjs`, drives the app, and writes `captured/*.png`.
+Footage is the real app, captured by a script, at `deviceScaleFactor: 2`. Each video gets its own `capture.mjs` that imports `launch` from `${CLAUDE_SKILL_DIR}/browser.mjs`, drives the app, and writes `captured/*.png`.
 
 Keep `captured/` and `out/` out of version control: stills of a product stay out of any repo.
 
@@ -303,4 +303,4 @@ A video's versions are numbered directories under one parent, `demo/v1` then `de
 
 ## Tests
 
-From a project root with Playwright: `node --test ~/.claude/skills/video-engine/test-demo.mjs`.
+From a project root with Playwright: `node --test ${CLAUDE_SKILL_DIR}/test-demo.mjs`.

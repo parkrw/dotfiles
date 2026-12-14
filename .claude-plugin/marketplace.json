@@ -8,6 +8,11 @@
       "name": "tasklog",
       "source": "./plugins/tasklog",
       "description": "The /draft, /fan, /ftl workflow with its hooks and tasklog."
+    },
+    {
+      "name": "video-engine",
+      "source": "./plugins/video-engine",
+      "description": "Product demo videos from one HTML page and one score, rendered to mp4."
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "name": "video-engine",
+  "description": "Make a product demo video from one HTML page and one score.json: frames stepped in a headless browser, music and sound synthesised from the score, encoded to mp4.",
+  "author": {
+    "name": "parkrw"
+  },
+  "homepage": "https://github.com/parkrw/dotfiles",
+  "license": "MIT"
+}
