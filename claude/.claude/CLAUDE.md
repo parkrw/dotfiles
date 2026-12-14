@@ -3,7 +3,8 @@
 ## Subagents
 
 - Pass `model: "sonnet"` on every Agent call unless I approve a stronger model.
-- Run workers and spawned sessions at this session's effort (never `max`) and exact model, never a lower tier; Opus under Fable. A tasklog row's `model` and `effort` override this; change them only via `tasklog state --model/--effort`.
+- Run workers and spawned sessions at this session's effort and exact model, never a lower tier; Opus under Fable. A tasklog row's `model` and `effort` override this; change them only via `tasklog state --model/--effort`.
+- Never use `max` effort: not for workers, spawned sessions, subagents or reviews, even when asked.
 - Before starting subagents or worker sessions, say how many and for what.
 
 ## Working agreement
