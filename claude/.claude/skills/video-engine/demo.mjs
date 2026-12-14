@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ENGINES, PITCHED, ScoreError, decode, describe, describeFit, master, measure, plan, synthesise, tempos, writeWav } from './audio.mjs'
+import { ENGINES, PITCHED, SOUNDS, ScoreError, decode, describe, describeFit, master, measure, patternNotes, plan, synthesise, tempos, writeWav } from './audio.mjs'
 import { launch } from './browser.mjs'
 
 const USAGE = `usage: demo.mjs <command> <dir|file> [options]
@@ -140,8 +140,9 @@ ${Object.entries(STYLES)
   browser, looping any run of its sections, with the page beside it seeked to the sound. Each
   track has mute, solo, level, room, echo and duck; each pitched track also takes an octave, a
   repeat for long notes and one of ten instruments with its own sliders: organ, FM, plucked
-  string, mallet, piano, voices, bowed glass, wavefolder, sine bass or reed organ. One button
-  plays every track as the score has it, to compare. Changes are kept as a draft in
+  string, mallet, piano, voices, bowed glass, wavefolder, sine bass or reed organ. Record takes
+  what the keyboard plays over the loop as notes on the chosen track, or on a new part. One
+  button plays every track as the score has it, to compare. Changes are kept as a draft in
   <dir>/lab.json until "Write to the score" moves them into score.json, where audio and render
   play them. The directory needs no page: a cue timed by a cut the picture lacks stays silent.
 
@@ -864,14 +865,63 @@ function labPlan(cuts) {
   return { score, planned: { ...planned, tracks, silent: (score.sfx ?? []).length - sfx.length } }
 }
 
-// Moves the lab's draft into score.json, each changed track keeping its notes, and clears the draft.
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+const near = (x, places) => Math.round(x * 10 ** places) / 10 ** places
+
+// A section's notes as one pattern as long as the section, so recorded notes can join them.
+function flatten(track, section, meter) {
+  const patterns = track.patterns ?? {}
+  const play = track.play ?? Object.keys(patterns)[0]
+  const names = [].concat((typeof play === 'string' || Array.isArray(play) ? play : play?.[section.name]) ?? [])
+  const total = section.bars * meter
+  const notes = []
+  for (let at = 0, turn = 0; names.length && at < total; turn++) {
+    const pattern = patterns[names[turn % names.length]]
+    const beats = (pattern.bars ?? 1) * meter
+    for (const note of patternNotes(pattern, beats, SOUNDS[track.sound].pitch ?? 'C4', track.name))
+      if (at + note.at < total) notes.push([at + note.at, note.midi, note.length, note.level])
+    at += beats
+  }
+  return notes
+}
+
+function addTakes(track, takes, planned) {
+  for (const [name, recorded] of Object.entries(takes ?? {})) {
+    const section = planned.sections.find((one) => one.name === name)
+    if (!recorded.length) continue
+    if (!section) throw new ScoreError(`lab.json: ${track.name} has notes for a section the score lacks, ${name}`)
+    if (recorded.some((note) => !Array.isArray(note) || note.length !== 4 || !note.every(Number.isFinite))) throw new ScoreError(`lab.json: ${track.name} has a recorded note that is not four numbers`)
+    const notes = [...flatten(track, section, planned.meter), ...recorded]
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      .map(([at, midi, length, level]) => [near(at, 3), NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1), near(length, 3), near(level, 2)])
+    if (typeof track.play !== 'object' || Array.isArray(track.play) || !track.play) {
+      const everywhere = track.play ?? Object.keys(track.patterns ?? {})[0]
+      track.play = everywhere === undefined ? {} : Object.fromEntries(planned.sections.map((one) => [one.name, everywhere]))
+    }
+    track.patterns = { ...track.patterns, [`${name} take`]: { bars: section.bars, notes } }
+    track.play[name] = `${name} take`
+  }
+}
+
+// Moves the lab's draft into score.json: a new part becomes a track at the end, a changed track
+// keeps its notes and gains the recorded ones. A draft made on a track the score has since
+// changed stays in lab.json.
 function writePicks() {
   const file = join(dir, 'score.json')
   const draft = join(dir, 'lab.json')
   const text = readFileSync(file, 'utf8')
   const { score, planned } = labPlan()
-  const picks = existsSync(draft) ? (JSON.parse(readFileSync(draft, 'utf8')).tracks ?? {}) : {}
+  const held = existsSync(draft) ? JSON.parse(readFileSync(draft, 'utf8')) : {}
+  const picks = held.tracks ?? {}
   const changed = []
+  const taken = new Set(planned.tracks.map((track) => track.name))
+  for (const part of held.parts ?? []) {
+    if (typeof part.name !== 'string' || !part.name || taken.has(part.name)) throw new ScoreError(`lab.json: a new part needs a name no track has, not ${JSON.stringify(part.name)}`)
+    if (!Object.hasOwn(SOUNDS, part.sound)) throw new ScoreError(`lab.json: ${part.name} has no sound named ${JSON.stringify(part.sound)}`)
+    taken.add(part.name)
+    score.tracks.push({ name: part.name, sound: part.sound, gain: -12, reverb: 0.2, delay: 0, duck: 0, patterns: {}, play: {} })
+    planned.tracks.push({ name: part.name, reverb: 0.2, delay: 0, duck: 0, base: 'new' })
+  }
   planned.tracks.forEach((track, i) => {
     const pick = picks[track.name]
     if (pick?.base !== track.base) return
@@ -890,6 +940,7 @@ function writePicks() {
       delay: pick.delay ?? track.delay,
       duck: pick.duck ?? track.duck,
     }
+    addTakes(score.tracks[i], pick.takes, planned)
     changed.push(track.name)
   })
   if (!changed.length) return changed
@@ -898,7 +949,9 @@ function writePicks() {
   const shape = shapes.find((one) => one(JSON.parse(text)) === text.trimEnd()) ?? pretty
   writeFileSync(`${file}.part`, `${shape(score)}\n`)
   renameSync(`${file}.part`, file)
-  rmSync(draft)
+  const stale = Object.fromEntries(Object.entries(picks).filter(([name]) => !changed.includes(name)))
+  if (Object.keys(stale).length) writeFileSync(draft, JSON.stringify({ ...held, parts: [], tracks: stale }, null, 2))
+  else rmSync(draft)
   return changed
 }
 

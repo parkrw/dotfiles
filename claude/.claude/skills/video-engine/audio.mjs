@@ -88,7 +88,7 @@ function sound(name, where) {
 
 const gain = (db) => 10 ** ((db ?? 0) / 20)
 
-function patternNotes(pattern, beats, fallback, where) {
+export function patternNotes(pattern, beats, fallback, where) {
   const out = []
   for (const [at, pitch = pattern.pitch ?? fallback, length = 1, level = 0.8] of pattern.notes ?? [])
     for (const one of [].concat(pitch)) out.push({ at, midi: midi(one, where), length, level })

@@ -108,10 +108,11 @@ Nothing here can hear. `audio` shows that the mix is balanced and that hits land
 
 `lab <dir>` is where the human changes the sound by ear. It plays the score live in the browser, looping any run of its sections, with the page beside it seeked to the sound's clock; `--video FILE` shows a video file there instead, its hard cuts timing the cues. A cue timed by a cut the picture lacks stays silent in the lab.
 
-- Every track has mute, solo, level, room, echo and duck, and a dot that lights while it sounds. The effects play as one row with mute and solo.
-- A pitched track also takes an octave, a repeat for long notes and an instrument with its own sliders and starting points: tonewheel organ (`organ`), two-operator FM (`fm`), plucked string (`string`), mallet (`mallet`), felt piano (`piano`), voices (`choir`), bowed glass (`glass`), wavefolder (`fold`), sine bass (`boom`) and reed organ (`reed`). A new instrument starts at the level of the sound it replaces.
-- "As in the score" plays every track as `score.json` has it, to compare.
-- Changes are a draft in `<dir>/lab.json` until "Write to the score", or `lab <dir> --apply`, moves them into `score.json` and clears the draft. A track's draft is dropped once the score's own settings for that track change under it.
+- Every track has mute, solo, level, room, echo and duck, and a light that is on while it sounds. The effects play as one row with mute and solo.
+- A pitched track also takes an octave, a repeat for long notes and an instrument with its own sliders and starting points: tonewheel organ (`organ`), two-operator FM (`fm`), plucked string (`string`), mallet (`mallet`), felt piano (`piano`), voices (`choir`), bowed glass (`glass`), wavefolder (`fold`), sine bass (`boom`) and reed organ (`reed`). A new instrument starts at the level of the sound it replaces. "Surprise me" sets every slider at random and "Mutate" nudges each from where it is.
+- Record takes what the keyboard plays over the loop, on the computer's keys or the ones drawn in the dock, as notes on the chosen track: snapped to a sixteenth, an eighth, a quarter or not at all, each as long as its key was held. "Add a part" makes a new track to record onto, on an instrument or one drum. Undo takes back the last pass, and a click on a recorded note in the roll removes it. The roll shows the chosen track over the loop, the score's notes in grey and recorded ones in amber.
+- "Click" is a metronome, heard in the lab alone. "As in the score" plays every track as `score.json` has it, to compare.
+- Changes are a draft in `<dir>/lab.json` until "Write to the score", or `lab <dir> --apply`, moves them into `score.json`. A new part becomes a track at the end. Recorded notes join the section's own in a pattern named `<section> take`, as long as the section. A track's draft stays in `lab.json`, unwritten, once the score's own settings for that track change under it.
 
 After a write, run `audio` and remux or `render`: the mp4 holds the old sound until then. The instruments are in `instruments.js`.
 
