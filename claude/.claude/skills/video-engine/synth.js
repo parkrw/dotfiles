@@ -13,13 +13,10 @@
     }
   }
 
-  let rendered
-
-  async function render(plan) {
-    const ctx = new OfflineAudioContext(2, Math.ceil(plan.seconds * plan.rate), plan.rate)
-    const rand = random(plan.seed)
-
-    const white = ctx.createBuffer(1, plan.rate * 3, plan.rate)
+  // The nodes every voice is built from. live is a context that is playing: its buses connect a
+  // source as it arrives, and a swell cannot start before now.
+  function kit(ctx, rand, live = false) {
+    const white = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const grain = white.getChannelData(0)
     for (let i = 0; i < grain.length; i++) grain[i] = rand() * 2 - 1
 
@@ -46,8 +43,12 @@
     const buses = []
     const bus = (out = gain(1)) => {
       const sources = []
+      if (live) return { out, add: (node) => node.connect(out) }
       buses.push({ out, sources })
       return { out, add: (node) => sources.push(node) }
+    }
+    const flush = () => {
+      for (const { sources, out } of buses) join(sources, out)
     }
     const join = (sources, out) => {
       let row = sources
@@ -104,11 +105,14 @@
       out(noise(t, t + ring + 0.05).connect(filter('highpass', 7000)).connect(strike(0.22 * level, t, ring)))
     // A swell ends on its time, so one asked for at the very start has no room to build.
     const runUp = (t, seconds) => {
-      const from = Math.max(0, t - seconds)
+      const from = Math.max(live ? ctx.currentTime + 0.01 : 0, t - seconds)
       return t - from < 0.05 ? null : from
     }
+    return { ctx, rand, live, gain, filter, pan, bus, join, flush, osc, sweep, noise, fade, strike, swell, cymbal, runUp }
+  }
 
-    const voices = {
+  function voices({ gain, filter, pan, join, osc, sweep, noise, fade, strike, swell, cymbal, runUp }) {
+    return {
       pad({ t, length, midi, level }, out, tone) {
         const f = hz(midi)
         const attack = Math.min(0.4, length / 2)
@@ -293,7 +297,10 @@
         out(osc('sine', 130 + 70 * vary, t, t + 0.06).connect(strike(0.3 * level, t, 0.04, 0.001)))
       },
     }
+  }
 
+  // The mix every track and cue plays into: a strip each, the room, the echo and the master.
+  function desk({ ctx, rand, live, gain, filter, pan, bus }, plan, out = ctx.destination) {
     const master = bus()
     const glue = ctx.createDynamicsCompressor()
     glue.threshold.value = -16
@@ -301,7 +308,7 @@
     glue.ratio.value = 2.5
     glue.attack.value = 0.02
     glue.release.value = 0.25
-    master.out.connect(filter('highpass', 28)).connect(glue).connect(ctx.destination)
+    master.out.connect(filter('highpass', 28)).connect(glue).connect(out)
 
     const room = ctx.createConvolver()
     const seconds = 2.4
@@ -338,12 +345,41 @@
 
     const strip = ({ level, side, reverb, delay }) => {
       const input = bus()
-      const placed = input.out.connect(gain(level)).connect(pan(side))
+      const fader = gain(level)
+      const placed = input.out.connect(fader).connect(pan(side))
       master.add(placed)
-      if (reverb) roomIn.add(placed.connect(gain(reverb)))
-      if (delay) echoIn.add(placed.connect(gain(delay)))
-      return input
+      const sends = {}
+      if (reverb || live) roomIn.add(placed.connect((sends.reverb = gain(reverb))))
+      if (delay || live) echoIn.add(placed.connect((sends.delay = gain(delay))))
+      return { ...input, fader, ...sends }
     }
+    return strip
+  }
+
+  // A track's notes as they sound: moved by its octave, and a note longer than its "repeat"
+  // struck again every that many beats.
+  function notes(track, beat) {
+    const step = (track.repeat ?? 0) * beat
+    const up = 12 * (track.octave ?? 0)
+    return track.notes.flatMap((note) => {
+      if (!step || note.length <= step * 1.01) return [{ ...note, midi: note.midi + up }]
+      return Array.from({ length: Math.round(note.length / step) }, (_, i) => ({
+        ...note,
+        midi: note.midi + up,
+        t: note.t + i * step,
+        length: step * 0.9,
+        level: note.level * (i ? 0.8 + 0.06 * ((i * 7) % 3) : 1),
+      }))
+    })
+  }
+
+  let rendered
+
+  async function render(plan) {
+    const ctx = new OfflineAudioContext(2, Math.ceil(plan.seconds * plan.rate), plan.rate)
+    const k = kit(ctx, random(plan.seed))
+    const play = { ...voices(k), ...window.instruments.voices(k) }
+    const strip = desk(k, plan)
 
     for (const track of plan.tracks) {
       const input = strip(track)
@@ -352,10 +388,10 @@
           input.out.gain.setTargetAtTime(1 - track.duck, kick, 0.004)
           input.out.gain.setTargetAtTime(1, kick + 0.03, plan.beat * 0.18)
         }
-      for (const note of track.notes) voices[track.sound](note, input.add, track.tone)
+      for (const note of notes(track, plan.beat)) play[track.sound](note, input.add, track.tone, track.params)
     }
-    for (const cue of plan.sfx) voices[cue.sound](cue, strip({ ...cue, level: 1, delay: 0 }).add, 0.5)
-    for (const { sources, out } of buses) join(sources, out)
+    for (const cue of plan.sfx) play[cue.sound](cue, strip({ ...cue, level: 1, delay: 0 }).add, 0.5, cue.params)
+    k.flush()
 
     const buffer = await ctx.startRendering()
     rendered = [buffer.getChannelData(0), buffer.getChannelData(1)]
@@ -369,5 +405,5 @@
       reader.readAsDataURL(new Blob([rendered[i]]))
     })
 
-  window.synth = { render, channel }
+  window.synth = { render, channel, random, hz, kit, voices, desk, notes }
 })()

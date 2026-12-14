@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ScoreError, decode, describe, describeFit, master, measure, plan, synthesise, tempos, writeWav } from './audio.mjs'
+import { ENGINES, PITCHED, ScoreError, decode, describe, describeFit, master, measure, plan, synthesise, tempos, writeWav } from './audio.mjs'
 import { launch } from './browser.mjs'
 
 const USAGE = `usage: demo.mjs <command> <dir|file> [options]
@@ -21,6 +21,7 @@ const USAGE = `usage: demo.mjs <command> <dir|file> [options]
   motion    measure the change from frame to frame and list dead holds, stalls and jumps
   render    write the mp4, with the score's sound
   preview   serve the page with a scrubber and a rate slider until interrupted
+  lab       serve the sound lab: the score played live beside the picture, every track adjustable
 
 <dir> holds the page and the score. strip, motion and fit also take a video file, such as a
 reference clip, and audio a sound or video file to measure.
@@ -134,6 +135,20 @@ ${Object.entries(STYLES)
 
   ${OPTION.page}
   --port N        port (default 4400)`,
+  lab: `usage: demo.mjs lab <dir> [options]
+  Serves the sound lab until interrupted, and prints its URL. The lab plays <dir>/score.json in the
+  browser, looping any run of its sections, with the page beside it seeked to the sound. Each
+  track has mute, solo, level, room, echo and duck; each pitched track also takes an octave, a
+  repeat for long notes and one of ten instruments with its own sliders: organ, FM, plucked
+  string, mallet, piano, voices, bowed glass, wavefolder, sine bass or reed organ. One button
+  plays every track as the score has it, to compare. Changes are kept as a draft in
+  <dir>/lab.json until "Write to the score" moves them into score.json, where audio and render
+  play them. The directory needs no page: a cue timed by a cut the picture lacks stays silent.
+
+  ${OPTION.page}
+  --video FILE    show this video beside the sound in place of the page, its hard cuts timing the cues
+  --apply         write the draft into score.json and exit, as the lab's button does
+  --port N        port (default 4400)`,
 }
 
 const { values: opts, positionals } = parseArgs({
@@ -157,12 +172,13 @@ const { values: opts, positionals } = parseArgs({
     bpm: { type: 'string', default: '80-140' },
     sections: { type: 'string' },
     style: { type: 'string', default: 'house' },
+    apply: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 })
 
-const COMMANDS = { score, audio, fit, info, sheet, strip, motion, render, preview }
-const NEEDS_NO_PAGE = ['score', 'audio']
+const COMMANDS = { score, audio, fit, info, sheet, strip, motion, render, preview, lab }
+const NEEDS_NO_PAGE = ['score', 'audio', 'lab']
 const READS_A_FILE = ['audio', 'fit', 'strip', 'motion']
 const [command, targetArg] = positionals[0] === 'help' ? positionals.slice(1) : positionals
 if (opts.help || positionals[0] === 'help') {
@@ -192,6 +208,9 @@ const TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
 }
 
 function usage() {
@@ -821,6 +840,138 @@ async function render() {
 async function preview() {
   const { url } = await serve(Number(opts.port))
   console.log(url)
+}
+
+const LAB_FILES = { '/': 'lab.html', '/_synth.js': 'synth.js', '/_instruments.js': 'instruments.js', '/_player.js': 'player.js' }
+
+function labPlan(cuts) {
+  const score = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+  // A cue waits on its cut: with no page, or a video without that cut, it stays silent here.
+  const sfx = (score.sfx ?? []).filter((cue) => cue.cut === undefined || cuts?.some((cut) => cut.n === cue.cut))
+  const planned = plan({ ...score, sfx }, { cuts })
+  const taken = {}
+  const tracks = planned.tracks.map((track, i) => {
+    taken[track.name] = (taken[track.name] ?? 0) + 1
+    const settings = [track.sound, track.params ?? null, track.octave, track.repeat, score.tracks[i].gain ?? 0, track.reverb, track.delay, track.duck]
+    return {
+      ...track,
+      name: taken[track.name] > 1 ? `${track.name} ${taken[track.name]}` : track.name,
+      pitched: PITCHED.includes(track.sound),
+      // A draft holds this beside a track's changes, which are dropped once the score's track differs.
+      base: JSON.stringify(settings),
+    }
+  })
+  return { score, planned: { ...planned, tracks, silent: (score.sfx ?? []).length - sfx.length } }
+}
+
+// Moves the lab's draft into score.json, each changed track keeping its notes, and clears the draft.
+function writePicks() {
+  const file = join(dir, 'score.json')
+  const draft = join(dir, 'lab.json')
+  const text = readFileSync(file, 'utf8')
+  const { score, planned } = labPlan()
+  const picks = existsSync(draft) ? (JSON.parse(readFileSync(draft, 'utf8')).tracks ?? {}) : {}
+  const changed = []
+  planned.tracks.forEach((track, i) => {
+    const pick = picks[track.name]
+    if (pick?.base !== track.base) return
+    for (const key of ['octave', 'repeat', 'trim', 'reverb', 'delay', 'duck'])
+      if (pick[key] !== undefined && !Number.isFinite(pick[key])) throw new ScoreError(`lab.json: ${track.name} ${key} is not a number`)
+    const { name, sound, params, octave, repeat, gain, ...rest } = score.tracks[i]
+    const voiced = Object.hasOwn(ENGINES, pick.engine) ? { sound: pick.engine, params: pick.params?.[pick.engine] ?? {} } : { sound, ...(params && { params }) }
+    score.tracks[i] = {
+      ...(name !== undefined && { name }),
+      ...voiced,
+      ...(pick.octave && { octave: pick.octave }),
+      ...(pick.repeat && { repeat: pick.repeat }),
+      gain: Math.round(((gain ?? 0) + (pick.trim ?? 0)) * 10) / 10,
+      ...rest,
+      reverb: pick.reverb ?? track.reverb,
+      delay: pick.delay ?? track.delay,
+      duck: pick.duck ?? track.duck,
+    }
+    changed.push(track.name)
+  })
+  if (!changed.length) return changed
+  plan({ ...score, sfx: [] })
+  const shapes = [pretty, (value) => JSON.stringify(value, null, 1), (value) => JSON.stringify(value, null, 2), JSON.stringify]
+  const shape = shapes.find((one) => one(JSON.parse(text)) === text.trimEnd()) ?? pretty
+  writeFileSync(`${file}.part`, `${shape(score)}\n`)
+  renameSync(`${file}.part`, file)
+  rmSync(draft)
+  return changed
+}
+
+async function lab() {
+  if (!readScore()) fail(`no score.json in ${dir}`)
+  if (opts.apply) {
+    try {
+      const changed = writePicks()
+      console.log(changed.length ? `${join(dir, 'score.json')}\n${changed.join(', ')}` : 'lab.json holds no change to the score as it is now')
+    } catch (error) {
+      wrong(error.message)
+    }
+    return
+  }
+  const here = dirname(fileURLToPath(import.meta.url))
+  const draft = join(dir, 'lab.json')
+  const clip = opts.video && resolve(opts.video)
+  if (clip) needFfmpeg()
+  const shot = clip ? analyse(await measureVideo(clip)) : null
+  const server = createServer(async (req, res) => {
+    const head = (type) => ({ 'content-type': type ?? 'application/octet-stream', 'cache-control': 'no-store' })
+    const send = (status, body = '', type = 'text/plain') => res.writeHead(status, head(type)).end(body)
+    const json = (value) => send(200, JSON.stringify(value), TYPES['.json'])
+    const hosts = ['127.0.0.1', 'localhost'].map((name) => `${name}:${server.address().port}`)
+    // A page on another site can reach a local port: by its Host, a name rebound to this
+    // address, and by its Origin, a form or fetch posting here.
+    if (!hosts.includes(req.headers.host)) return send(403, 'forbidden')
+    const url = new URL(req.url, 'http://x')
+    const path = decodeURIComponent(url.pathname)
+    if (path === '/favicon.ico') return send(204)
+    try {
+      if (req.method === 'POST') {
+        const local = hosts.some((host) => req.headers.origin === `http://${host}`)
+        if (!['/_lab.json', '/_apply'].includes(path) || !local || !/^application\/json\b/.test(req.headers['content-type'] ?? '')) return send(403, 'forbidden')
+        let body = ''
+        for await (const chunk of req) {
+          body += chunk
+          if (body.length > 1 << 20) return send(413, 'too large')
+        }
+        try {
+          JSON.parse(body)
+        } catch {
+          return send(400, 'not JSON')
+        }
+        if (path === '/_apply') return json(writePicks())
+        writeFileSync(`${draft}.part`, body)
+        renameSync(`${draft}.part`, draft)
+        return send(204)
+      }
+      if (LAB_FILES[path]) return send(200, readFileSync(join(here, LAB_FILES[path])), TYPES[extname(LAB_FILES[path])])
+      if (path === '/_lab.json') return send(200, existsSync(draft) ? readFileSync(draft) : '{}', TYPES['.json'])
+      if (path === '/_info.json')
+        return json({ name: dir.split(sep).slice(-2).join('/'), page: !clip && paged ? opts.page : null, video: Boolean(clip), cuts: shot?.cuts, duration: shot?.duration })
+      if (path === '/_plan.json') {
+        const starts = url.searchParams.get('cuts')
+        return json(labPlan(starts ? starts.split(',').map((start, i) => ({ n: i + 1, start: Number(start) })) : shot?.cuts).planned)
+      }
+      const file = path === '/_video' && clip ? clip : resolve(dir, `.${path}`)
+      if ((file !== clip && !file.startsWith(dir + sep)) || !existsSync(file) || !statSync(file).isFile()) return send(404, 'not found')
+      const size = statSync(file).size
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')
+      const from = range ? Number(range[1]) : 0
+      const to = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+      if (from > to) return send(416, 'no such range')
+      res.writeHead(range ? 206 : 200, { ...head(TYPES[extname(file)]), 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(range && { 'content-range': `bytes ${from}-${to}/${size}` }) })
+      createReadStream(file, { start: from, end: to }).pipe(res)
+    } catch (error) {
+      send(error instanceof ScoreError ? 422 : 500, error.message)
+    }
+  })
+  server.listen(Number(opts.port), '127.0.0.1')
+  await once(server, 'listening')
+  console.log(`http://127.0.0.1:${server.address().port}/`)
 }
 
 await COMMANDS[command]()
