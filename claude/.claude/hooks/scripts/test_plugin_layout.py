@@ -16,6 +16,11 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 PLUGIN = os.path.join(REPO, "plugins", "tasklog")
 
 
+def marketplace_plugins():
+    with open(os.path.join(REPO, ".claude-plugin", "marketplace.json")) as f:
+        return [os.path.normpath(os.path.join(REPO, p["source"])) for p in json.load(f)["plugins"]]
+
+
 def git(repo, *args):
     subprocess.run(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", *args],
                    check=True, capture_output=True)
@@ -74,12 +79,25 @@ class PluginLayout(unittest.TestCase):
                 path = cmd.replace('"', "").replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN)
                 self.assertTrue(os.access(path, os.X_OK), path)
 
-    def test_every_link_in_the_plugin_resolves(self):
-        for root, dirs, files in os.walk(PLUGIN):
-            for name in dirs + files:
-                path = os.path.join(root, name)
-                with self.subTest(path=path):
-                    self.assertTrue(os.path.exists(path), path)
+    def test_every_link_in_every_marketplace_plugin_resolves(self):
+        for plugin in marketplace_plugins():
+            for root, dirs, files in os.walk(plugin):
+                for name in dirs + files:
+                    path = os.path.join(root, name)
+                    with self.subTest(path=path):
+                        self.assertTrue(os.path.exists(path), path)
+
+    def test_every_marketplace_plugin_has_a_manifest_naming_it_and_a_skill(self):
+        with open(os.path.join(REPO, ".claude-plugin", "marketplace.json")) as f:
+            entries = json.load(f)["plugins"]
+        self.assertGreaterEqual(len(entries), 2)
+        for entry in entries:
+            plugin = os.path.normpath(os.path.join(REPO, entry["source"]))
+            with self.subTest(plugin=entry["name"]):
+                with open(os.path.join(plugin, ".claude-plugin", "plugin.json")) as f:
+                    self.assertEqual(json.load(f)["name"], entry["name"])
+                skills = os.path.join(plugin, "skills")
+                self.assertTrue(any(os.path.isfile(os.path.join(skills, s, "SKILL.md")) for s in os.listdir(skills)))
 
     def test_claude_review_finds_review_branch_beside_it_in_the_plugin(self):
         with open(os.path.join(self.repo, "f.txt"), "w") as f:
