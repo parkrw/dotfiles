@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # tmux-seshs.sh [dir]: pick a directory with fzf, or take dir, and switch to its tmux session.
+# A new session opens two side-by-side panes when the terminal is at least 200 columns, about a full-screen 16-inch MacBook at 13pt.
 # Extra picker roots: one directory per line in ${XDG_CONFIG_HOME:-~/.config}/tmux-seshs/roots; blank and # lines and missing directories are skipped.
 
 if [[ $# -eq 1 ]]; then
@@ -49,13 +50,21 @@ fi
 selected_name=$(basename "$selected" | tr . _)
 tmux_running=$(pgrep tmux)
 
+if [[ -n $TMUX ]]; then
+  cols=$(tmux display -p '#{client_width}')
+else
+  cols=$(tput cols)
+fi
+split=()
+((cols >= 200)) && split=(';' split-window -h -c "$selected")
+
 if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-  tmux new-session -s "$selected_name" -c "$selected"
+  tmux new-session -s "$selected_name" -c "$selected" "${split[@]}"
   exit 0
 fi
 
 if ! tmux has-session -t="$selected_name" 2>/dev/null; then
-  tmux new-session -ds "$selected_name" -c "$selected"
+  tmux new-session -ds "$selected_name" -c "$selected" -x "$cols" "${split[@]}"
 fi
 
 tmux switch-client -t "$selected_name"
