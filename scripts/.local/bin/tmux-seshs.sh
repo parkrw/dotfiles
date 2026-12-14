@@ -50,18 +50,7 @@ fi
 selected_name=$(basename "$selected" | tr . _)
 tmux_running=$(pgrep tmux)
 
-screen_width=$(osascript -l JavaScript 2>/dev/null <<'EOF'
-ObjC.import('AppKit'); ObjC.import('CoreGraphics');
-const pid = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-const wins = ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)).js;
-const w = wins.find(w => w.js.kCGWindowOwnerPID.js === pid && w.js.kCGWindowLayer.js === 0);
-const b = w.js.kCGWindowBounds.js, cx = b.X.js + b.Width.js / 2, cy = b.Y.js + b.Height.js / 2;
-const screens = $.NSScreen.screens.js, top = screens[0].frame.size.height;
-const s = screens.find(s => { const f = s.frame, y = top - f.origin.y - f.size.height; return cx >= f.origin.x && cx < f.origin.x + f.size.width && cy >= y && cy < y + f.size.height; });
-s ? s.frame.size.width : 0
-EOF
-)
-screen_width=${screen_width%.*}
+screen_width=$(screen-width 2>/dev/null)
 split=()
 ((${screen_width:-0} >= 1728)) && split=(';' split-window -h -t "=$selected_name:" -c "$selected")
 
