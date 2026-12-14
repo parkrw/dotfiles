@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+# tmux-session-pick — fuzzy-pick a tmux session, listed with its Claude counts,
+# and switch to it. Type to filter by name, Enter to switch, Esc to cancel.
+# prefix W runs it in a popup.
+#
+#   tmux-session-pick
+import re
+import subprocess
+import sys
+
+STYLES = {"bold": "\x1b[1m", "nobold": "\x1b[22m"}
+
+
+def ansi(styled):
+    def style(m):
+        s = m.group(1)
+        if re.fullmatch(r"fg=#[0-9a-fA-F]{6}", s):
+            r, g, b = (int(s[i:i + 2], 16) for i in (4, 6, 8))
+            return "\x1b[38;2;%d;%d;%dm" % (r, g, b)
+        return STYLES.get(s, "")
+
+    return re.sub(r"#\[([^]]*)\]", style, styled) + "\x1b[0m"
+
+
+def main():
+    rows = subprocess.run(
+        ["tmux", "list-sessions", "-F", "#{session_name}\t#{E:@cc_session}"],
+        stdout=subprocess.PIPE, universal_newlines=True, check=True,
+    ).stdout.splitlines()
+    lines = []
+    for row in rows:
+        name, _, counts = row.partition("\t")
+        lines.append(name + "\t" + ansi(counts))
+    pick = subprocess.run(
+        ["fzf", "--ansi", "--reverse", "--delimiter=\t", "--nth=1", "--prompt=session> "],
+        input="\n".join(lines), stdout=subprocess.PIPE, universal_newlines=True,
+    )
+    if pick.returncode != 0:
+        return 0
+    name = pick.stdout.rstrip("\n").partition("\t")[0]
+    return subprocess.run(["tmux", "switch-client", "-t", "=" + name]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
