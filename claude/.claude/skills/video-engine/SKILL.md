@@ -13,7 +13,7 @@ node ${CLAUDE_SKILL_DIR}/demo.mjs <score|audio|fit|info|sheet|strip|motion|rende
 node ${CLAUDE_SKILL_DIR}/demo.mjs help [command]
 ```
 
-Run it from a project root that has `@playwright/test`, as `measure-ui` does. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options. Run one command at a time: two started together each launch a browser, and both hung.
+Run it from a project root that has `@playwright/test`. `audio`, `render`, `motion` and a video file need `ffmpeg` on PATH. `help <command>` and `<command> --help` print that command's options. Run one command at a time: two started together each launch a browser, and both hung.
 
 | Command | Result |
 | --- | --- |
