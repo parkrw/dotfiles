@@ -47,8 +47,18 @@
  "tracks": [
   {
    "name": "wash",
-   "sound": "pad",
-   "gain": -12,
+   "sound": "mallet",
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "gain": -15,
    "reverb": 0.6,
    "duck": 0,
    "tone": 0.25,
@@ -203,12 +213,29 @@
     "build": "build",
     "tail": "tail",
     "plan": "plan"
-   }
+   },
+   "delay": 0.205
   },
   {
    "name": "pump",
-   "sound": "pad",
-   "gain": -12,
+   "sound": "fm",
+   "params": {
+    "ratio": 2,
+    "index": 1.4,
+    "indexDecay": 0.09,
+    "indexSustain": 0.05,
+    "detune": 3,
+    "tine": 0,
+    "tineRatio": 14,
+    "attack": 0.004,
+    "decay": 0.9,
+    "sustain": 0.2,
+    "release": 0.12,
+    "spread": 0,
+    "trem": 0,
+    "tremRate": 4.5
+   },
+   "gain": -9.7,
    "reverb": 0.5,
    "duck": 0.88,
    "tone": 0.35,
@@ -538,16 +565,31 @@
     "plan": "plan",
     "groove": "groove",
     "drive": "drive"
-   }
+   },
+   "delay": 0
   },
   {
    "name": "stab",
-   "sound": "bass",
-   "gain": -12,
+   "sound": "string",
+   "params": {
+    "bright": 0.9,
+    "decay": 2.4,
+    "ring": false,
+    "release": 0.08,
+    "pick": 0.07,
+    "hard": 0.95,
+    "strum": 12,
+    "body": 0.3,
+    "bodyAt": 420,
+    "double": 0
+   },
+   "octave": 3,
+   "repeat": 0.5,
+   "gain": -9.5,
    "pan": -0.12,
-   "reverb": 0.2,
-   "delay": 0.3,
-   "duck": 0.5,
+   "reverb": 0.74,
+   "delay": 0.205,
+   "duck": 0.845,
    "tone": 0.46,
    "patterns": {
     "theme": {
@@ -640,8 +682,22 @@
   },
   {
    "name": "farewell",
-   "sound": "bass",
-   "gain": -15,
+   "sound": "fold",
+   "params": {
+    "wave": "sine",
+    "fold": 0.25,
+    "foldEnv": 0.45,
+    "foldDecay": 0.25,
+    "sym": 0.15,
+    "tone": 0.7,
+    "pluck": 0.4,
+    "sub": 0.5,
+    "attack": 0.004,
+    "decay": 0.7,
+    "sustain": 0.6,
+    "release": 0.1
+   },
+   "gain": -10.8,
    "reverb": 0.4,
    "delay": 0.3,
    "tone": 0.4,
@@ -696,12 +752,29 @@
    },
    "play": {
     "tail": "tail"
-   }
+   },
+   "duck": 0.4
   },
   {
    "name": "drone",
-   "sound": "bass",
-   "gain": -20,
+   "sound": "fm",
+   "params": {
+    "ratio": 1,
+    "index": 1.8,
+    "indexDecay": 0.35,
+    "indexSustain": 0.12,
+    "detune": 3,
+    "tine": 0.4,
+    "tineRatio": 14,
+    "attack": 0.004,
+    "decay": 1.6,
+    "sustain": 0.25,
+    "release": 0.25,
+    "spread": 5,
+    "trem": 0.2,
+    "tremRate": 4.5
+   },
+   "gain": -6.9,
    "duck": 0.5,
    "tone": 0.3,
    "patterns": {
@@ -773,12 +846,25 @@
     "type": "type",
     "build": "build",
     "plan": "plan"
-   }
+   },
+   "reverb": 0,
+   "delay": 0
   },
   {
    "name": "sub",
-   "sound": "bass",
-   "gain": -14.5,
+   "sound": "boom",
+   "params": {
+    "punch": 12,
+    "punchTime": 0.035,
+    "click": 0.15,
+    "drive": 0.35,
+    "bias": 0.2,
+    "tone": 900,
+    "decay": 1.2,
+    "sustain": 0.7,
+    "release": 0.1
+   },
+   "gain": -10.5,
    "duck": 0.9,
    "tone": 0.25,
    "patterns": {
@@ -1054,7 +1140,9 @@
     "theme": "theme",
     "groove": "groove",
     "drive": "drive"
-   }
+   },
+   "reverb": 0,
+   "delay": 0
   },
   {
    "name": "kick",
@@ -9140,11 +9228,30 @@
   },
   {
    "name": "wub",
-   "sound": "bass",
-   "gain": -10,
+   "sound": "organ",
+   "params": {
+    "b16": 8,
+    "b513": 0,
+    "b8": 8,
+    "b4": 0,
+    "b223": 0,
+    "b2": 0,
+    "b135": 0,
+    "b113": 0,
+    "b1": 0,
+    "click": 0.1,
+    "perc": "off",
+    "percLevel": 0.5,
+    "attack": 0.006,
+    "release": 0.06,
+    "rotary": 0,
+    "rotaryRate": 0.8,
+    "drive": 0.3
+   },
+   "gain": 0.3,
    "duck": 0.6,
    "tone": 0.5,
-   "reverb": 0.08,
+   "reverb": 0,
    "patterns": {
     "build": {
      "bars": 2,
@@ -11050,7 +11157,8 @@
     "theme": "theme",
     "groove": "groove",
     "drive": "drive"
-   }
+   },
+   "delay": 0.245
   },
   {
    "name": "swell",
@@ -11220,8 +11328,24 @@
   },
   {
    "name": "wublow",
-   "sound": "bass",
-   "gain": -13,
+   "sound": "fm",
+   "params": {
+    "ratio": 1,
+    "index": 1.8,
+    "indexDecay": 0.35,
+    "indexSustain": 0.12,
+    "detune": 3,
+    "tine": 0.4,
+    "tineRatio": 14,
+    "attack": 0.004,
+    "decay": 1.6,
+    "sustain": 0.25,
+    "release": 0.25,
+    "spread": 5,
+    "trem": 0.2,
+    "tremRate": 4.5
+   },
+   "gain": -7.7,
    "duck": 0.6,
    "tone": 0.22,
    "reverb": 0,
@@ -13130,7 +13254,8 @@
     "theme": "theme",
     "groove": "groove",
     "drive": "drive"
-   }
+   },
+   "delay": 0
   },
   {
    "name": "rim",
@@ -13721,7 +13846,7 @@
    "sound": "key",
    "cut": 2,
    "offset": 0.3,
-   "gain": -3.4,
+   "gain": -6.4,
    "pan": 0.05
   },
   {
@@ -13729,14 +13854,14 @@
    "cut": 2,
    "offset": 0.3,
    "pitch": "C2",
-   "gain": -7.8,
+   "gain": -10.8,
    "pan": 0.05
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.46,
-   "gain": -2.9,
+   "gain": -5.9,
    "pan": 0.18
   },
   {
@@ -13744,36 +13869,36 @@
    "cut": 2,
    "offset": 0.46,
    "pitch": "C2",
-   "gain": -6.9,
+   "gain": -9.9,
    "pan": 0.18
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 0.56,
-   "gain": -15,
+   "gain": -18,
    "pan": 0.18
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.54,
-   "gain": -2.1,
+   "gain": -5.1,
    "pan": -0.22
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 0.54,
-   "pitch": "A1",
-   "gain": -7.8,
+   "pitch": "G1",
+   "gain": -10.8,
    "pan": -0.22
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.63,
-   "gain": -2.6,
+   "gain": -5.6,
    "pan": 0.15
   },
   {
@@ -13781,64 +13906,64 @@
    "cut": 2,
    "offset": 0.63,
    "pitch": "G2",
-   "gain": -7.5,
+   "gain": -10.5,
    "pan": 0.15
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 0.726,
-   "gain": -15,
+   "gain": -18,
    "pan": 0.15
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.7,
-   "gain": -2.7,
+   "gain": -5.7,
    "pan": -0.22
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 0.7,
-   "pitch": "A1",
-   "gain": -7.9,
+   "pitch": "G1",
+   "gain": -10.9,
    "pan": -0.22
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.8,
-   "gain": -2.7,
+   "gain": -5.7,
    "pan": 0.18
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 0.89,
-   "gain": -4.5,
+   "gain": -7.5,
    "pan": -0.23
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 0.89,
-   "pitch": "A1",
-   "gain": -4.3,
+   "pitch": "G1",
+   "gain": -7.3,
    "pan": -0.23
   },
   {
    "sound": "kick",
    "cut": 2,
    "offset": 0.89,
-   "gain": -18
+   "gain": -21
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.13,
-   "gain": -3.6,
+   "gain": -6.6,
    "pan": 0.08
   },
   {
@@ -13846,14 +13971,14 @@
    "cut": 2,
    "offset": 1.13,
    "pitch": "D2",
-   "gain": -7.1,
+   "gain": -10.1,
    "pan": 0.08
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.26,
-   "gain": -1.8,
+   "gain": -4.8,
    "pan": 0.03
   },
   {
@@ -13861,86 +13986,86 @@
    "cut": 2,
    "offset": 1.26,
    "pitch": "G2",
-   "gain": -7.3,
+   "gain": -10.3,
    "pan": 0.03
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 1.354,
-   "gain": -15,
+   "gain": -18,
    "pan": 0.03
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.33,
-   "gain": -2,
+   "gain": -5,
    "pan": 0.05
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.42,
-   "gain": -2.4,
+   "gain": -5.4,
    "pan": -0.05
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 1.42,
-   "pitch": "A1",
-   "gain": -7.7,
+   "pitch": "G1",
+   "gain": -10.7,
    "pan": -0.05
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.5,
-   "gain": -1.9,
+   "gain": -4.9,
    "pan": -0.02
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 1.5,
-   "pitch": "A1",
-   "gain": -8,
+   "pitch": "G1",
+   "gain": -11,
    "pan": -0.02
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 1.565,
-   "gain": -15,
+   "gain": -18,
    "pan": -0.02
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.58,
-   "gain": -4.9,
+   "gain": -7.9,
    "pan": 0.18
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 1.58,
-   "pitch": "A1",
-   "gain": -5.2,
+   "pitch": "G1",
+   "gain": -8.2,
    "pan": 0.18
   },
   {
    "sound": "kick",
    "cut": 2,
    "offset": 1.58,
-   "gain": -18
+   "gain": -21
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.79,
-   "gain": -0.4,
+   "gain": -3.4,
    "pan": 0.22
   },
   {
@@ -13948,29 +14073,29 @@
    "cut": 2,
    "offset": 1.79,
    "pitch": "D2",
-   "gain": -7.8,
+   "gain": -10.8,
    "pan": 0.22
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.86,
-   "gain": -1.8,
+   "gain": -4.8,
    "pan": -0.13
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 1.86,
-   "pitch": "A1",
-   "gain": -7.1,
+   "pitch": "G1",
+   "gain": -10.1,
    "pan": -0.13
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 1.94,
-   "gain": -2.1,
+   "gain": -5.1,
    "pan": 0.13
   },
   {
@@ -13978,21 +14103,21 @@
    "cut": 2,
    "offset": 1.94,
    "pitch": "E2",
-   "gain": -7,
+   "gain": -10,
    "pan": 0.13
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 2.034,
-   "gain": -15,
+   "gain": -18,
    "pan": 0.13
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.05,
-   "gain": -2.4,
+   "gain": -5.4,
    "pan": -0.11
   },
   {
@@ -14000,14 +14125,14 @@
    "cut": 2,
    "offset": 2.05,
    "pitch": "C2",
-   "gain": -7.9,
+   "gain": -10.9,
    "pan": -0.11
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.12,
-   "gain": -2.7,
+   "gain": -5.7,
    "pan": -0.16
   },
   {
@@ -14015,64 +14140,64 @@
    "cut": 2,
    "offset": 2.12,
    "pitch": "C2",
-   "gain": -7.4,
+   "gain": -10.4,
    "pan": -0.16
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.21,
-   "gain": -1.5,
+   "gain": -4.5,
    "pan": -0.07
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 2.21,
-   "pitch": "A1",
-   "gain": -8.5,
+   "pitch": "G1",
+   "gain": -11.5,
    "pan": -0.07
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 2.293,
-   "gain": -15,
+   "gain": -18,
    "pan": -0.07
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.29,
-   "gain": -2.8,
+   "gain": -5.8,
    "pan": 0.05
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.38,
-   "gain": -4.3,
+   "gain": -7.3,
    "pan": -0.12
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 2.38,
-   "pitch": "A1",
-   "gain": -5,
+   "pitch": "G1",
+   "gain": -8,
    "pan": -0.12
   },
   {
    "sound": "kick",
    "cut": 2,
    "offset": 2.38,
-   "gain": -18
+   "gain": -21
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.55,
-   "gain": -1.2,
+   "gain": -4.2,
    "pan": -0.05
   },
   {
@@ -14080,35 +14205,35 @@
    "cut": 2,
    "offset": 2.55,
    "pitch": "C2",
-   "gain": -8.1,
+   "gain": -11.1,
    "pan": -0.05
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.63,
-   "gain": -4.6,
+   "gain": -7.6,
    "pan": 0.21
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 2.63,
-   "pitch": "A1",
-   "gain": -5.2,
+   "pitch": "G1",
+   "gain": -8.2,
    "pan": 0.21
   },
   {
    "sound": "kick",
    "cut": 2,
    "offset": 2.63,
-   "gain": -18
+   "gain": -21
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.82,
-   "gain": -0.7,
+   "gain": -3.7,
    "pan": 0.19
   },
   {
@@ -14116,29 +14241,29 @@
    "cut": 2,
    "offset": 2.82,
    "pitch": "D2",
-   "gain": -8.3,
+   "gain": -11.3,
    "pan": 0.19
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.9,
-   "gain": -1.9,
+   "gain": -4.9,
    "pan": -0.16
   },
   {
    "sound": "pop",
    "cut": 2,
    "offset": 2.9,
-   "pitch": "A1",
-   "gain": -6.8,
+   "pitch": "G1",
+   "gain": -9.8,
    "pan": -0.16
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 2.97,
-   "gain": -1.9,
+   "gain": -4.9,
    "pan": 0.16
   },
   {
@@ -14146,28 +14271,28 @@
    "cut": 2,
    "offset": 2.97,
    "pitch": "C2",
-   "gain": -6.9,
+   "gain": -9.9,
    "pan": 0.16
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 3.07,
-   "gain": -2.9,
+   "gain": -5.9,
    "pan": 0.07
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 3.157,
-   "gain": -15,
+   "gain": -18,
    "pan": 0.07
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 3.14,
-   "gain": -2.7,
+   "gain": -5.7,
    "pan": -0.19
   },
   {
@@ -14175,21 +14300,21 @@
    "cut": 2,
    "offset": 3.14,
    "pitch": "D2",
-   "gain": -7.9,
+   "gain": -10.9,
    "pan": -0.19
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 3.234,
-   "gain": -15,
+   "gain": -18,
    "pan": -0.19
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 3.22,
-   "gain": -1.9,
+   "gain": -4.9,
    "pan": -0.07
   },
   {
@@ -14197,14 +14322,14 @@
    "cut": 2,
    "offset": 3.22,
    "pitch": "E2",
-   "gain": -7.6,
+   "gain": -10.6,
    "pan": -0.07
   },
   {
    "sound": "key",
    "cut": 2,
    "offset": 3.38,
-   "gain": -4.5,
+   "gain": -7.5,
    "pan": -0.03
   },
   {
@@ -14212,58 +14337,92 @@
    "cut": 2,
    "offset": 3.38,
    "pitch": "G2",
-   "gain": -7.8,
+   "gain": -10.8,
    "pan": -0.03
   },
   {
    "sound": "click",
    "cut": 2,
    "offset": 3.464,
-   "gain": -15,
+   "gain": -18,
    "pan": -0.03
   },
   {
    "sound": "key",
    "cut": 3,
    "offset": 0,
-   "gain": -2
+   "gain": -5
   },
   {
    "sound": "pop",
    "cut": 3,
    "offset": 0,
-   "pitch": "A1",
-   "gain": -5
+   "pitch": "G1",
+   "gain": -8
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 3,
    "offset": 1.40625,
-   "pitch": "A2",
-   "gain": -14,
-   "pan": -0.4
+   "pitch": "G2",
+   "gain": -25,
+   "pan": -0.4,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 3,
    "offset": 2.34375,
    "pitch": "D3",
-   "gain": -14,
-   "pan": 0.4
+   "gain": -25,
+   "pan": 0.4,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 3,
    "offset": 3.28125,
-   "pitch": "E3",
-   "gain": -14,
-   "pan": -0.4
+   "pitch": "F3",
+   "gain": -25,
+   "pan": -0.4,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
    "sound": "riser",
    "cut": 4,
    "length": 3.75,
-   "gain": -14
+   "gain": -14,
+   "pitch": "D3"
   },
   {
    "sound": "impact",
@@ -14271,60 +14430,137 @@
    "gain": -14
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 0.46875,
    "pitch": "F2",
-   "gain": -16,
-   "pan": -0.35
+   "gain": -18,
+   "pan": -0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 0.70313,
    "pitch": "A2",
-   "gain": -16,
-   "pan": 0.35
+   "gain": -18,
+   "pan": 0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 0.9375,
    "pitch": "C3",
-   "gain": -16,
-   "pan": -0.35
+   "gain": -18,
+   "pan": -0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 1.17188,
    "pitch": "D3",
-   "gain": -16,
-   "pan": 0.35
+   "gain": -18,
+   "pan": 0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 1.40625,
    "pitch": "C3",
-   "gain": -16,
-   "pan": -0.35
+   "gain": -18,
+   "pan": -0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 1.64063,
    "pitch": "A2",
-   "gain": -16,
-   "pan": 0.35
+   "gain": -18,
+   "pan": 0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
-   "sound": "pluck",
+   "sound": "mallet",
    "cut": 4,
    "offset": 1.875,
    "pitch": "F2",
-   "gain": -16,
-   "pan": -0.35
+   "gain": -18,
+   "pan": -0.35,
+   "params": {
+    "bar": "marimba",
+    "hard": 0.4,
+    "decay": 1.1,
+    "damp": false,
+    "tube": 0.5,
+    "thump": 0.35,
+    "motor": 0,
+    "motorRate": 5
+   },
+   "reverb": 0.3
   },
   {
    "sound": "key",
