@@ -2,7 +2,7 @@
   "title": "Vim nav layers (Colemak / HHKB)",
   "rules": [
     {
-      "description": "Layer 3: right_option+a/b/c/f/i/m/p/s (Colemak) -> open Music/Brave/Chrome/Firefox/Messages/Slack/Passwords/Safari",
+      "description": "Layer 3: right_option+a/b/c/f/g/p/s/z (Colemak) -> open Music/Safari/Messages/Firefox/Chrome/Passwords/Slack/Brave",
       "manipulators": [
         {
           "type": "basic",
@@ -44,7 +44,7 @@
             {
               "software_function": {
                 "open_application": {
-                  "bundle_identifier": "com.brave.Browser"
+                  "bundle_identifier": "com.apple.Safari"
                 }
               }
             }
@@ -67,7 +67,7 @@
             {
               "software_function": {
                 "open_application": {
-                  "bundle_identifier": "com.google.Chrome"
+                  "bundle_identifier": "com.apple.MobileSMS"
                 }
               }
             }
@@ -99,7 +99,7 @@
         {
           "type": "basic",
           "from": {
-            "key_code": "l",
+            "key_code": "t",
             "modifiers": {
               "mandatory": [
                 "right_option"
@@ -113,7 +113,7 @@
             {
               "software_function": {
                 "open_application": {
-                  "bundle_identifier": "com.apple.MobileSMS"
+                  "bundle_identifier": "com.google.Chrome"
                 }
               }
             }
@@ -122,7 +122,7 @@
         {
           "type": "basic",
           "from": {
-            "key_code": "m",
+            "key_code": "z",
             "modifiers": {
               "mandatory": [
                 "right_option"
@@ -136,7 +136,7 @@
             {
               "software_function": {
                 "open_application": {
-                  "bundle_identifier": "com.tinyspeck.slackmacgap"
+                  "bundle_identifier": "com.brave.Browser"
                 }
               }
             }
@@ -182,7 +182,7 @@
             {
               "software_function": {
                 "open_application": {
-                  "bundle_identifier": "com.apple.Safari"
+                  "bundle_identifier": "com.tinyspeck.slackmacgap"
                 }
               }
             }
