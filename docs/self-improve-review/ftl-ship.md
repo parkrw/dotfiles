@@ -30,7 +30,7 @@ cp "$src"/claude/.claude/hooks/scripts/* ~/.claude/hooks/scripts/
 cp -R "$src"/claude/.claude/skills/{ftl,newchat,spawn,fan,review-insights} ~/.claude/skills/
 rm -rf "$src"
 git config --global core.hooksPath ~/.config/git/hooks
-printf '%s\n' .claude-merge-off .claude-remote-off .claude-remote-auto >> ~/.config/git/ignore
+printf '%s\n' .claude-merge-off .claude-remote-off >> ~/.config/git/ignore
 ```
 
 Merge into `~/.claude/settings.json`:
