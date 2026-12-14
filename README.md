@@ -153,7 +153,7 @@ Layer 2 — hold `left option`:
 
 Raycast hotkeys must avoid left option with any key in this table.
 
-Layer 3 — hold `right option` to open an app: `a` Music, `b` Brave, `c` Chrome, `f` Firefox, `i` Messages, `m` Slack, `p` Passwords, `s` Safari (Colemak letters; physical `a b c e l m r d`). Right option with any other key still types accented characters.
+Layer 3 — hold `right option` to open an app: `a` Music, `b` Safari, `c` Messages, `f` Firefox, `g` Chrome, `p` Passwords, `s` Slack, `z` Brave (Colemak letters; physical `a b c e t r d z`). Right option with any other key still types accented characters.
 
 Add `shift` to any layer-1 or layer-2 key to select instead of move. Outside iTerm2 this needs no extra rules: `shift` is matched as an *optional* modifier and passes through to the emitted arrow (`shift`+`opt`+`left` selects a word, `shift`+`cmd`+`right` selects to end of line).
 
