@@ -8,6 +8,7 @@
 import datetime
 import json
 import os
+import pty
 import re
 import sqlite3
 import subprocess
@@ -81,6 +82,26 @@ class Case(unittest.TestCase):
         exe = tool if os.path.isabs(tool) else os.path.join(BIN, tool)
         return subprocess.run([exe, *argv], cwd=self.repos[repo], input=stdin, capture_output=True,
                               text=True, env=dict(self.env, **(env or {})))
+
+    # The child must be read while it writes: a pty holds about a kilobyte,
+    # and macOS drops what is unread once the last writer closes.
+    def on_a_terminal(self, *argv, columns):
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        p = subprocess.Popen([os.path.join(BIN, "tasklog"), *argv], cwd=self.repos["core"], stdout=slave,
+                             env=dict(self.env, COLUMNS=str(columns)))
+        os.close(slave)
+        out = b""
+        try:
+            while True:
+                chunk = os.read(master, 65536)
+                if not chunk:
+                    break
+                out += chunk
+        except OSError:
+            pass
+        self.assertEqual(p.wait(), 0)
+        return out.decode().replace("\r\n", "\n")
 
     def ok(self, *argv, **kw):
         p = self.run_cli(*argv, **kw)
@@ -242,6 +263,23 @@ class State(Case):
         self.assertRegex(out, r"(?m)^plan +code +state +issue +est +run +pr +branch +head +updated +subject$")
         self.assertRegex(out, row + "web: glance row$")
         self.assertNotIn("body P5", out)
+
+    def test_show_on_a_terminal_drops_empty_columns_and_wraps_the_goal(self):
+        self.seed()
+        goal = "Every word of a goal too long for one line stays readable when the terminal is narrow."
+        with open(os.path.join(self.repos["core"], "PLAN.md"), "w") as f:
+            f.write(f"# Plan\n\n## P5 task\n\n{goal}\n")
+        out = self.on_a_terminal("show", columns=120).splitlines()
+        self.assertRegex(out[0], r"^plan +code +state +run +pr +branch +head +updated +goal$")
+        self.assertGreater(len(out), 2)
+        self.assertLessEqual(max(map(len, out)), 120)
+        at = out[0].index("goal")
+        self.assertEqual(" ".join(s[at:] for s in out[1:]), goal)
+        self.assertEqual({s[:at].strip() for s in out[2:]}, {""})
+        piped = self.ok("show", env={"COLUMNS": "120"}).splitlines()
+        self.assertRegex(piped[0], r"^plan +code +state +issue +est +run +pr +branch +head +updated +goal$")
+        self.assertEqual(len(piped), 2)
+        self.assertTrue(piped[1].endswith(goal))
 
     def test_show_reads_each_goal_from_the_plan_file(self):
         self.seed()

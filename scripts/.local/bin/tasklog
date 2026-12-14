@@ -66,7 +66,9 @@
 # has an open row: close each as merged or dropped first. plan list and show
 # print the plan file's path only with --path. show's last column is each
 # row's goal, the first line of prose in its plan section; --subject puts the
-# PR subject there instead.
+# PR subject there instead. On a terminal show leaves out the columns no row
+# fills and wraps the last one under itself at the terminal's width; piped,
+# it prints every column on one line a row.
 #
 # plan import writes a whole plan from its file, the shape /draft has plan
 # mode write: a # title; ## Rows with a ### <code> <slug> heading per row,
@@ -112,9 +114,11 @@ import datetime
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
+import textwrap
 from urllib.request import pathname2url
 
 CONFIG = "~/.config/tasklog/logs.json"
@@ -399,16 +403,25 @@ def plan_row(db, repo, slug):
     return row
 
 
-def table(rows, cols):
+# fit is a terminal's width: the last column wraps under itself to stay inside it.
+def table(rows, cols, fit=None):
     if not rows:
         return ""
     cells = [["" if r[c] is None else str(r[c]) for c in cols] for r in rows]
     width = [max([len(c)] + [len(r[i]) for r in cells]) for i, c in enumerate(cols)]
+    indent = sum(width[:-1]) + 2 * (len(cols) - 1)
+    room = fit and fit - indent
 
     def line(r):
         return "  ".join(s.ljust(width[i]) for i, s in enumerate(r)).rstrip()
 
-    return "\n".join([line(cols)] + [line(r) for r in cells]) + "\n"
+    def lines(r):
+        if not room or room < 20:
+            return [line(r)]
+        first, *rest = textwrap.wrap(r[-1], room, break_long_words=False, break_on_hyphens=False) or [""]
+        return [line(r[:-1] + [first])] + [" " * indent + s for s in rest]
+
+    return "\n".join([line(cols)] + [s for r in cells for s in lines(r)]) + "\n"
 
 
 def plan_file(ctx, path):
@@ -852,9 +865,11 @@ def cmd_show(db, ctx, argv):
         r["head"] = r["head"] and r["head"][:12]
         r["updated"] = r["updated"][:16]
         r["run"] = r["model"] and f"{r['model']}/{r['effort']}"
-    return table(rows, ["plan", "code", "state", "issue", "est", "run", "pr", "branch", "head", "updated",
-                        "subject" if a.subject else "goal"]
-                 + (["path"] if a.path else []))
+    cols = ["plan", "code", "state", "issue", "est", "run", "pr", "branch", "head", "updated",
+            "subject" if a.subject else "goal"] + (["path"] if a.path else [])
+    if not sys.stdout.isatty():
+        return table(rows, cols)
+    return table(rows, [c for c in cols if any(r[c] is not None for r in rows)], shutil.get_terminal_size().columns)
 
 
 def cmd_log(db, ctx, argv):
