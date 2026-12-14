@@ -28,7 +28,8 @@
                    --ff-only, then rebase if unpushed or merge if
                    pushed), resolve conflicts, run the tests the
                    integration could break, a Sonnet pre-review of
-                   the diff (past findings, edge cases, invariants), then
+                   the diff (past findings, edge cases, invariants, and
+                   a ponytail-review report saved for grading), then
                    claude-review (opus, high)
                    in a loop - run each runtime proof's test,
                    fix each finding it does not refute as a class,
