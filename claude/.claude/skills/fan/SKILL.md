@@ -215,31 +215,33 @@ The head stays in this checkout and does not implement during a batch.
 7. **Supervise.** One persistent `Monitor` over the rows' tasklog events: a line per new `handoff` or `blocked` event, and per pane that dies, keyed off `pane_id`:
 
    ```bash
-   cd "$FAN"; rm -rf batch; mkdir batch; rows="T1:%12 T3:%13 T5:%14"   # code:pane
+   cd <checkout> || exit 1; B=<$FAN>/batch; mkdir -p "$B"; rm -f "$B"/*
    since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    while :; do
-     live=$(tmux list-panes -t "$win" -F '#{pane_id} #{pane_dead}' 2>/dev/null) || live=
-     for rp in $rows; do c=${rp%%:*}; id=${rp#*:}
-       [ -e "batch/$c.closed" ] && continue
-       out=$(tasklog log "$PLAN" "$c" --since "$since") || continue
+     live=$(tmux list-panes -t '<$win>' -F '#{pane_id} #{pane_dead}' 2>/dev/null) || live=
+     for rp in T1:%12 T3:%13 T5:%14; do c=${rp%%:*}; id=${rp#*:}   # code:pane, written out
+       [ -e "$B/$c.closed" ] && continue
+       out=$(tasklog log <$PLAN> "$c" --since "$since" 2>&1) || {
+         [ -e "$B/$c.fail" ] || { touch "$B/$c.fail"; echo "TASKLOG FAIL $c: $(printf '%s' "$out" | tail -1)"; }; continue; }
+       rm -f "$B/$c.fail"
        n=$(printf '%s\n' "$out" | grep -cE "^[^ ]+  $c  (handoff|blocked)( |\$)")
-       [ "$n" = "$(cat "batch/$c" 2>/dev/null || echo 0)" ] || { echo "$n" > "batch/$c"; echo "ROW $c"; continue; }
+       [ "$n" = "$(cat "$B/$c" 2>/dev/null || echo 0)" ] || { echo "$n" > "$B/$c"; echo "ROW $c"; continue; }
        [ -n "$live" ] || continue
-       case "$live" in *"$id 0"*) ;; *) touch "batch/$c.closed"; echo "PANE GONE $c" ;; esac
+       case "$live" in *"$id 0"*) ;; *) touch "$B/$c.closed"; echo "PANE GONE $c" ;; esac
      done
-     [ "$(ls batch/*.closed 2>/dev/null | wc -l)" -ge N ] && { echo "BATCH COMPLETE"; break; }
+     [ "$(ls "$B"/*.closed 2>/dev/null | wc -l)" -ge N ] && { echo "BATCH COMPLETE"; break; }
      sleep 20
    done
    ```
 
-   A tasklog or tmux failure skips that sweep rather than reading as an event or N dead workers. The head touches `batch/<code>.closed` when it is done with a row (On each event). Stay resident until `BATCH COMPLETE`; each line re-invokes the head.
+   `Monitor` runs a fresh shell: write the checkout's absolute path, `$FAN`, `$PLAN`, `$win` and the code:pane list in as literals, and run it with `bash` (zsh does not word-split `$rows`). `tasklog` finds its log from the git checkout it runs in, so the script `cd`s there, never into `$FAN`. A tmux failure skips that sweep rather than reading as N dead workers; a tasklog failure prints one `TASKLOG FAIL` line per row until it recovers, since a silent one looks like a quiet batch. The head touches `$FAN/batch/<code>.closed` when it is done with a row (On each event). Stay resident until `BATCH COMPLETE`; each line re-invokes the head.
 
 ### On each event
 
 1. `tasklog brief $PLAN NN`: its state and its last events. `PANE GONE` with the row still `building` → read the events, then re-open the pane as Spawn does, or hand the row to the human.
-2. **Blocked.** The `blocked` event says why. Answer it in the pane, one line: `tmux send-keys -t <pane> -l '<answer>'`, `sleep 1`, `tmux send-keys -t <pane> Enter`. Or re-scope (a new brief event, then the answer), or take the row back: `tmux kill-pane -t <pane>`, `tasklog state $PLAN NN planned`, touch `batch/NN.closed`. `context ceiling` → kill the pane and open a fresh one in the row's worktree as Spawn does, same line; it resumes from the row's `progress` event.
+2. **Blocked.** The `blocked` event says why. Answer it in the pane, one line: `tmux send-keys -t <pane> -l '<answer>'`, `sleep 1`, `tmux send-keys -t <pane> Enter`. Or re-scope (a new brief event, then the answer), or take the row back: `tmux kill-pane -t <pane>`, `tasklog state $PLAN NN planned`, touch `$FAN/batch/NN.closed`. `context ceiling` → kill the pane and open a fresh one in the row's worktree as Spawn does, same line; it resumes from the row's `progress` event.
 3. **Handoff.** The event holds the PR URL and verdict. Scope: `git -C <wt> diff --name-only origin/HEAD...HEAD` against `owns`; a file outside is rework even when correct, since it voids the disjointness the batch was sized on. Voice: `gh pr view <url> --json title,body` against the Voice block and the never-list, `gh pr edit` (approval-gated) if off. Rework: one line in the pane, `<what and why>, then /ftl ship`.
-4. **Verdict.** `ready` → `gh pr merge <url> --squash --match-head-commit <sha>` (sha from `gh pr view <url> --json headRefOid -q .headRefOid`) joins the merge queue (§ Run), the pane closes (`tmux kill-pane -t <pane>`), and `batch/NN.closed`. Any other verdict → hand that row to the human and touch `batch/NN.closed`; the rest of the run goes on. Landing is the human's; the row turns `merged` at the next reconcile.
+4. **Verdict.** `ready` → `gh pr merge <url> --squash --match-head-commit <sha>` (sha from `gh pr view <url> --json headRefOid -q .headRefOid`) joins the merge queue (§ Run), the pane closes (`tmux kill-pane -t <pane>`), and `$FAN/batch/NN.closed`. Any other verdict → hand that row to the human and touch `$FAN/batch/NN.closed`; the rest of the run goes on. Landing is the human's; the row turns `merged` at the next reconcile.
 
 ## Run - after every batch, until the list is done
 
@@ -250,17 +252,17 @@ The head stays in this checkout and does not implement during a batch.
 3. **Wait**: no row to fan, but rows are `review` or `ready` → their PRs gate what is left. Print the merge queue for the human: one `gh pr merge <url> --squash --match-head-commit <sha>` per ready PR, rows that others depend on first. Then one persistent `Monitor` over the open PRs and the rows being re-shipped, a line per change, ending at the first merge or close, since step 1 rebuilds the list:
 
    ```bash
-   cd "$FAN"; urls="<url> <url>"; rows="<codes being re-shipped>"; since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   cd <checkout> || exit 1; S=<$FAN>; since=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # literals, run with bash, as in Fan out 7
    while :; do
-     for c in $rows; do
-       out=$(tasklog log "$PLAN" "$c" --since "$since") || continue
+     for c in <codes being re-shipped>; do
+       out=$(tasklog log <$PLAN> "$c" --since "$since" 2>&1) || { echo "TASKLOG FAIL $c: $(printf '%s' "$out" | tail -1)"; continue; }
        n=$(printf '%s\n' "$out" | grep -cE "^[^ ]+  $c  (handoff|blocked)( |\$)")
-       [ "$n" = "$(cat "run-$c" 2>/dev/null || echo 0)" ] || { echo "$n" > "run-$c"; echo "ROW $c"; }
+       [ "$n" = "$(cat "$S/run-$c" 2>/dev/null || echo 0)" ] || { echo "$n" > "$S/run-$c"; echo "ROW $c"; }
      done
-     for u in $urls; do
+     for u in <url> <url>; do
        s=$(gh pr view "$u" --json state,mergeStateStatus,headRefOid -q '"\(.state) \(.mergeStateStatus) \(.headRefOid)"' 2>/dev/null) || continue
        case $s in MERGED*|CLOSED*) echo "PR $s $u"; exit ;; "OPEN DIRTY "*|"OPEN BEHIND "*) ;; *) continue ;; esac
-       k=pr-${u##*/}; [ "$(cat "$k" 2>/dev/null)" = "$s" ] && continue
+       k=$S/pr-${u##*/}; [ "$(cat "$k" 2>/dev/null)" = "$s" ] && continue
        echo "$s" > "$k"; echo "PR $s $u"
      done
      sleep 120
