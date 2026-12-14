@@ -30,7 +30,8 @@ alias c="clear"
 
 
 # Code
-alias ta="tmux a"
+alias ta="tmux attach"
+alias tks="tmux kill-server"
 alias vim="nvim"
 alias tl="tasklog" # task tracker tool
 alias cl="claude"
