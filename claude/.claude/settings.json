@@ -277,7 +277,16 @@
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": false,
-    "js-lsp@local-plugins": true
+    "js-lsp@local-plugins": true,
+    "ponytail@ponytail": true
+  },
+  "extraKnownMarketplaces": {
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
   },
   "effortLevel": "xhigh",
   "modelSettings": {
