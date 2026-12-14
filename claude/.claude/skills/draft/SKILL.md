@@ -52,7 +52,7 @@ Read what the rows will touch; grep-verify every `file:line`. Split as `/fan` Pl
 
 ## 3. Write the plan file
 
-In exactly this shape, the one `tasklog plan import` reads. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`. `effort`: `xhigh` for a row `/fan` § Model tiers names (`${CLAUDE_SKILL_DIR}/../fan/SKILL.md`), `high` otherwise.
+In exactly this shape, the one `tasklog plan import` reads. The first line under a row's heading is its goal, the line `tasklog show` prints for the row: keep it short. Codes are `T1`, `T2`, … (the plan's own under `--plan`). `est`: S ≤100 lines, M 100-300, L 300+. `owns`: space-separated globs. `deps`: codes, or `-`. `effort`: `xhigh` for a row `/fan` § Model tiers names (`${CLAUDE_SKILL_DIR}/../fan/SKILL.md`), `high` otherwise.
 
 ```markdown
 # <Title>

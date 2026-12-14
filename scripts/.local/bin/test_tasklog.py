@@ -233,10 +233,22 @@ class State(Case):
 
     def test_show_prints_a_table(self):
         self.seed()
+        row = r"(?m)^platform-overview +P5 +ready +opus/high +412 +overview-p5 +abc123def456 +\d{4}-\d\d-\d\dT\d\d:\d\d +"
         out = self.ok("show", "platform-overview")
+        self.assertRegex(out, r"(?m)^plan +code +state +issue +est +run +pr +branch +head +updated +goal$")
+        self.assertRegex(out, row + "body P5$")
+        self.assertNotIn("web: glance row", out)
+        out = self.ok("show", "platform-overview", "--subject")
         self.assertRegex(out, r"(?m)^plan +code +state +issue +est +run +pr +branch +head +updated +subject$")
-        self.assertRegex(out, r"(?m)^platform-overview +P5 +ready +opus/high +412 +overview-p5 +abc123def456 +"
-                              r"\d{4}-\d\d-\d\dT\d\d:\d\d +web: glance row$")
+        self.assertRegex(out, row + "web: glance row$")
+        self.assertNotIn("body P5", out)
+
+    def test_show_reads_each_goal_from_the_plan_file(self):
+        self.seed()
+        self.assertEqual(json.loads(self.ok("show", "--json"))[0]["goal"], "body P5")
+        os.remove(os.path.join(self.repos["core"], "PLAN.md"))
+        self.assertIsNone(json.loads(self.ok("show", "--json"))[0]["goal"])
+        self.assertNotIn("body P5", self.ok("show"))
 
     def test_a_row_runs_at_high_whatever_its_size(self):
         self.plan("platform-overview")
@@ -556,6 +568,8 @@ class Import(Case):
                      "Refresh on 401 only, never on a timer.", "Keep the old cookie name for one release."]:
             self.assertIn(want, out)
         self.assertEqual(self.ok("gaps", "tok"), "")
+        # T1's section also holds field lines and a fenced block; T2's holds field lines only.
+        self.assertEqual([r["goal"] for r in rows.values()], ["Retry once after a refresh.", None])
 
     def test_reimporting_an_unchanged_file_writes_nothing(self):
         self.draft()

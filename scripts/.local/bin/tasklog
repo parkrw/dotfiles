@@ -18,7 +18,7 @@
 #         kinds: brief progress handoff report newchat note scope seed blocked review proof
 #                finding checkpoint
 #   decide <plan> <text|-> [--by who --quote Q]
-#   show [plan] [--all] [--json] [--path]
+#   show [plan] [--all] [--json] [--path] [--subject]
 #   log <plan> [code] [--since date]
 #   flake add <test_id> [note] | list | rm <test_id> | match [--seen]
 #   brief <plan> <code>
@@ -64,7 +64,9 @@
 # plan, done those with none, a plan that never had a row among them. plan rm
 # deletes a plan with its rows, events and decisions, and refuses while it
 # has an open row: close each as merged or dropped first. plan list and show
-# print the plan file's path only with --path.
+# print the plan file's path only with --path. show's last column is each
+# row's goal, the first line of prose in its plan section; --subject puts the
+# PR subject there instead.
 #
 # plan import writes a whole plan from its file, the shape /draft has plan
 # mode write: a # title; ## Rows with a ### <code> <slug> heading per row,
@@ -456,6 +458,15 @@ def section(lines, ref):
     return "\n".join(lines[start:end]).strip()
 
 
+# What a row is for: the first line of prose in its plan section.
+def goal(lines, ref):
+    text = lines and ref and section(lines, ref)
+    for line in unfenced((text or "").split("\n")[1:]):
+        if line.strip() and not HEADING.match(line) and not DRAFT_FIELD.match(line):
+            return " ".join(line.split())
+    return None
+
+
 def check_ref(plan, ref):
     lines = read_plan(plan["path"])
     if lines is None:
@@ -814,7 +825,7 @@ def cmd_decide(db, ctx, argv):
 
 
 def cmd_show(db, ctx, argv):
-    a = args(argv, flags=("all", "json", "path"), lo=0, hi=1)
+    a = args(argv, flags=("all", "json", "path", "subject"), lo=0, hi=1)
     slug = a.positionals[0]
     where, params = ["plans.repo = ?"], [ctx["repo"]]
     if slug:
@@ -827,6 +838,11 @@ def cmd_show(db, ctx, argv):
                    prs.worktree, prs.issue, prs.est, prs.owns, prs.deps, prs.model, prs.effort, prs.updated
             FROM prs JOIN plans ON plans.id = prs.plan
             WHERE {" AND ".join(where)} ORDER BY plans.slug, prs.code""", params)]
+    plans = {}
+    for r in rows:
+        if r["path"] not in plans:
+            plans[r["path"]] = r["path"] and read_plan(r["path"])
+        r["goal"] = goal(plans[r["path"]], r["ref"])
     if not a.path:
         for r in rows:
             del r["path"]
@@ -836,7 +852,8 @@ def cmd_show(db, ctx, argv):
         r["head"] = r["head"] and r["head"][:12]
         r["updated"] = r["updated"][:16]
         r["run"] = r["model"] and f"{r['model']}/{r['effort']}"
-    return table(rows, ["plan", "code", "state", "issue", "est", "run", "pr", "branch", "head", "updated", "subject"]
+    return table(rows, ["plan", "code", "state", "issue", "est", "run", "pr", "branch", "head", "updated",
+                        "subject" if a.subject else "goal"]
                  + (["path"] if a.path else []))
 
 
