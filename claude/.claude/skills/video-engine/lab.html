@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>Sound lab</title>
+<style>
+  :root { color-scheme: dark; --bg: #101317; --card: #191e25; --line: #2a313b; --text: #d9dfe7; --dim: #8893a1; --new: #f0a43c; --pick: #6aa9ff; --top: 92px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, system-ui, sans-serif; }
+  button, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button:hover:enabled { border-color: var(--dim); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.on { background: var(--new); border-color: var(--new); color: #14100a; font-weight: 600; }
+  #top { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  header { border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 14px; margin: 0 8px 0 0; }
+  header label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  #play { min-width: 84px; font-weight: 600; }
+  #meter { width: 120px; height: 8px; background: var(--card); border-radius: 4px; overflow: hidden; }
+  #meter i { display: block; height: 100%; width: 0; background: #57c08a; }
+  #meter i.hot { background: #e5484d; }
+  #status { margin-left: auto; color: var(--dim); }
+  #sections { position: relative; display: flex; gap: 2px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  #sections button { flex: var(--bars) 1 0; min-width: 0; padding: 6px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sections button.all { flex: 0 0 auto; padding: 6px 10px; margin-right: 6px; }
+  #sections button.in { background: #24364f; border-color: var(--pick); }
+  #head { position: absolute; top: 6px; bottom: 6px; width: 2px; background: var(--new); pointer-events: none; display: none; }
+  main { display: grid; grid-template-columns: 400px 1fr; align-items: start; }
+  aside { position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto; border-right: 1px solid var(--line); }
+  #picture { position: relative; overflow: hidden; background: #000; border-bottom: 1px solid var(--line); }
+  #picture:empty { display: none; }
+  #picture iframe { border: 0; transform-origin: 0 0; display: block; pointer-events: none; }
+  #picture video { display: block; width: 100%; }
+  .track { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .track.sel { background: var(--card); box-shadow: inset 3px 0 var(--pick); }
+  .track b { font-size: 14px; }
+  .track small { color: var(--dim); }
+  .track b { display: block; }
+  .track em { font-style: normal; color: var(--dim); }
+  .track em.new { color: var(--new); }
+  .track b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--line); }
+  .track.live b::after { background: var(--new); box-shadow: 0 0 8px var(--new); }
+  .track.idle > div { opacity: 0.4; }
+  .track button { padding: 2px 8px; }
+  .track button.on.mute { background: #e5484d; border-color: #e5484d; color: #fff; }
+  #panel { padding: 16px 20px 60px; }
+  #panel h2 { font-size: 18px; margin: 0; }
+  #panel h2 small { font-size: 13px; font-weight: 400; color: var(--dim); margin-left: 8px; }
+  h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin: 20px 0 8px; }
+  .engines { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .engines button { text-align: left; padding: 8px 10px; }
+  .engines button b { display: block; }
+  .engines button span { color: var(--dim); font-size: 12px; }
+  .engines button.on span { color: #4a3510; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 8px 12px 10px; background: var(--card); }
+  legend { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px; }
+  .knob { display: grid; grid-template-columns: 130px 1fr 62px; gap: 8px; align-items: center; min-height: 26px; }
+  .knob output { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .knob input[type='range'] { width: 100%; accent-color: var(--new); }
+  .knob input[type='checkbox'] { justify-self: start; accent-color: var(--new); }
+  .hint { color: var(--dim); margin-top: 18px; }
+  kbd { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: inherit; }
+</style>
+<div id="top">
+  <header>
+    <h1 id="title">Sound lab</h1>
+    <button id="play">Play</button>
+    <button id="compare" title="Hear every track as the score has it (c)">As in the score</button>
+    <label>Volume <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8" /></label>
+    <div id="meter" title="Output peak"><i></i></div>
+    <button id="write" disabled title="Writes these changes into score.json and clears the draft in lab.json">Write to the score</button>
+    <span id="status"></span>
+  </header>
+  <nav id="sections"></nav>
+</div>
+<main>
+  <aside>
+    <div id="picture"></div>
+    <div id="tracks"></div>
+  </aside>
+  <section id="panel"></section>
+</main>
+<script src="/_synth.js"></script>
+<script src="/_instruments.js"></script>
+<script type="module">
+  const { synth, instruments } = window
+  const { engines, defaults } = instruments
+  const $ = (selector) => document.querySelector(selector)
+  const h = (tag, props = {}, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props)
+    node.append(...kids.flat().filter((kid) => kid !== null && kid !== undefined && kid !== false))
+    return node
+  }
+  const clamp = (x, low, high) => Math.min(high, Math.max(low, x))
+  const db = (x) => 10 ** (x / 20)
+  const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
+  const pitch = (midi) => NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1)
+  const SWELLS = ['whoosh', 'riser', 'reverse']
+  const REPEATS = [['off', 0], ['1/4', 1], ['1/8', 0.5], ['1/16', 0.25]]
+  const say = (text) => ($('#status').textContent = text)
+  document.documentElement.style.setProperty('--top', $('#top').offsetHeight + 'px')
+
+  // The picture is seeked to the sound's clock on every frame, so it cannot drift from it.
+  const info = await (await fetch('/_info.json')).json()
+  $('#title').textContent = document.title = 'Sound lab · ' + info.name
+  let cuts = info.cuts ?? null
+  let shown = info.duration ?? 0
+  let seek = () => {}
+  if (info.page) {
+    const frame = h('iframe', { src: '/' + info.page + '?render', scrolling: 'no' })
+    $('#picture').append(frame)
+    try {
+      await new Promise((resolve) => (frame.onload = resolve))
+      const timeline = await frame.contentWindow.demo.ready
+      const scale = $('#picture').clientWidth / timeline.size.width
+      frame.width = timeline.size.width
+      frame.height = timeline.size.height
+      frame.style.transform = 'scale(' + scale + ')'
+      $('#picture').style.height = timeline.size.height * scale + 'px'
+      cuts = timeline.cuts
+      shown = timeline.duration
+      seek = (t) => frame.contentWindow.demo.seek(t)
+      if (timeline.errors.length) say(timeline.errors[0])
+    } catch (error) {
+      $('#picture').replaceChildren()
+      say(info.page + ' did not load: ' + error.message)
+    }
+  } else if (info.video) {
+    const video = h('video', { src: '/_video', muted: true, playsInline: true, preload: 'auto' })
+    $('#picture').append(video)
+    seek = (t, playing) => {
+      if (!playing || Math.abs(video.currentTime - t) > 0.12) video.currentTime = t
+      if (playing && video.paused) video.play().catch(() => {})
+      if (!playing && !video.paused) video.pause()
+    }
+  }
+
+  const planned = await fetch('/_plan.json' + (info.page && cuts ? '?cuts=' + cuts.map((cut) => cut.start).join(',') : ''))
+  if (!planned.ok) {
+    $('#panel').textContent = await planned.text()
+    throw new Error('no plan')
+  }
+  const plan = await planned.json()
+  const saved = await (await fetch('/_lab.json')).json()
+  const last = plan.sections.length - 1
+
+  const state = { loop: saved.loop ?? [0, last], compare: false, volume: 0.8, selected: (plan.tracks.find((track) => track.pitched) ?? plan.tracks[0])?.name, fx: { mute: false, solo: false }, tracks: {} }
+  if (!plan.sections[state.loop[0]] || !plan.sections[state.loop[1]]) state.loop = [0, last]
+  for (const track of plan.tracks) {
+    const kept = saved.tracks?.[track.name]?.base === track.base ? saved.tracks[track.name] : {}
+    const params = Object.fromEntries(Object.keys(engines).map((id) => [id, { ...defaults(id), ...(id === track.sound ? track.params : null), ...kept.params?.[id] }]))
+    state.tracks[track.name] = {
+      engine: engines[kept.engine] ? kept.engine : 'score',
+      params,
+      octave: kept.octave ?? track.octave,
+      trim: kept.trim ?? 0,
+      repeat: kept.repeat ?? track.repeat,
+      reverb: kept.reverb ?? track.reverb,
+      delay: kept.delay ?? track.delay,
+      duck: kept.duck ?? track.duck,
+      mute: false,
+      solo: false,
+    }
+  }
+  const changed = (track) => {
+    const st = state.tracks[track.name]
+    return st.engine !== 'score' || st.trim !== 0 || ['octave', 'repeat', 'reverb', 'delay', 'duck'].some((key) => st[key] !== track[key])
+  }
+
+  let saving
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body, null, 2) }).catch(() => null)
+  async function flush() {
+    clearTimeout(saving)
+    const tracks = Object.fromEntries(plan.tracks.filter(changed).map((track) => [track.name, { ...(({ mute, solo, ...kept }) => kept)(state.tracks[track.name]), base: track.base }]))
+    const sent = await post('/_lab.json', { loop: state.loop, tracks })
+    say(sent?.ok ? 'draft saved to lab.json' : 'not saved: is the lab still running?')
+  }
+  function save() {
+    const count = plan.tracks.filter(changed).length
+    $('#write').disabled = !count
+    $('#write').textContent = count ? 'Write ' + count + (count > 1 ? ' tracks' : ' track') + ' to the score' : 'Write to the score'
+    clearTimeout(saving)
+    saving = setTimeout(flush, 400)
+  }
+
+  const voiced = (track, draft) => {
+    const st = state.tracks[track.name]
+    const own = !draft || st.engine === 'score'
+    return { sound: own ? track.sound : st.engine, params: own ? track.params : st.params[st.engine], octave: draft ? st.octave : track.octave, repeat: draft ? st.repeat : track.repeat }
+  }
+  const strike = (all, track, draft, notes, out) => {
+    const { sound, params, octave, repeat } = voiced(track, draft)
+    for (const note of synth.notes({ notes, octave, repeat }, plan.beat)) all[sound](note, out, track.tone, params)
+  }
+
+  // Sets the draft's level so the track is as loud as the score has it, over its first notes.
+  async function match(track) {
+    const st = state.tracks[track.name]
+    if (st.engine === 'score' || !track.notes.length) return
+    const first = track.notes[0].t
+    const notes = track.notes.filter((note) => note.t < first + 8).slice(0, 24).map((note) => ({ ...note, t: note.t - first + 0.05 }))
+    const seconds = Math.min(14, Math.max(...notes.map((note) => note.t + note.length)) + 1)
+    const power = async (draft) => {
+      const ctx = new OfflineAudioContext(2, Math.ceil(seconds * plan.rate), plan.rate)
+      const k = synth.kit(ctx, synth.random(plan.seed))
+      strike({ ...synth.voices(k), ...instruments.voices(k) }, track, draft, notes, (node) => node.connect(ctx.destination))
+      const buffer = await ctx.startRendering()
+      let sum = 0
+      for (const channel of [0, 1]) for (const sample of buffer.getChannelData(channel)) sum += sample * sample
+      return sum
+    }
+    const [was, now] = [await power(false), await power(true)]
+    if (was > 0 && now > 0) st.trim = clamp(Math.round(100 * Math.log10(was / now)) / 10, -40, 24)
+  }
+
+  let audio = null
+  function boot() {
+    if (audio) return audio
+    const ctx = new AudioContext({ sampleRate: plan.rate, latencyHint: 'playback' })
+    const k = synth.kit(ctx, synth.random(plan.seed), true)
+    const volume = k.gain(state.volume)
+    const tap = ctx.createAnalyser()
+    tap.fftSize = 2048
+    volume.connect(tap)
+    volume.connect(ctx.destination)
+    const strip = synth.desk(k, plan, volume)
+    const lane = (settings) => {
+      const made = strip(settings)
+      const pre = k.gain(0)
+      made.add(pre)
+      return { ...made, pre }
+    }
+    const lanes = plan.tracks.map((track) => ({ track, was: lane(track), now: lane({ ...track, reverb: state.tracks[track.name].reverb, delay: state.tracks[track.name].delay }) }))
+    const fx = ctx.createConstantSource()
+    fx.start()
+    audio = { ctx, k, volume, tap, strip, lanes, fx, all: { ...synth.voices(k), ...instruments.voices(k) } }
+    levels()
+    return audio
+  }
+
+  function levels() {
+    if (!audio) return
+    const solo = state.fx.solo || Object.values(state.tracks).some((st) => st.solo)
+    const at = audio.ctx.currentTime
+    audio.volume.gain.setTargetAtTime(state.volume, at, 0.01)
+    audio.fx.offset.setTargetAtTime(!state.fx.mute && (!solo || state.fx.solo) ? 1 : 0, at, 0.008)
+    for (const { track, was, now } of audio.lanes) {
+      const st = state.tracks[track.name]
+      const heard = !st.mute && (!solo || st.solo)
+      const draft = changed(track) && !state.compare
+      was.pre.gain.setTargetAtTime(heard && !draft ? 1 : 0, at, 0.008)
+      now.pre.gain.setTargetAtTime(heard && draft ? 1 : 0, at, 0.008)
+      now.fader.gain.setTargetAtTime(track.level * db(st.trim), at, 0.01)
+      now.reverb.gain.setTargetAtTime(st.reverb, at, 0.01)
+      now.delay.gain.setTargetAtTime(st.delay, at, 0.01)
+    }
+  }
+
+  let events = []
+  let region = null
+  let clock = null
+  const early = 0.02
+  function arrange() {
+    const whole = state.loop[0] === 0 && state.loop[1] === last
+    const a = whole ? 0 : plan.sections[state.loop[0]].start
+    const b = whole ? Math.max(plan.sections[last].end, shown) : plan.sections[state.loop[1]].end
+    const inside = (t) => t >= a - early && t < b - early
+    events = []
+    plan.tracks.forEach((track, lane) => {
+      for (const note of track.notes) if (inside(note.t)) events.push({ when: note.t - (SWELLS.includes(track.sound) ? note.length : 0), lane, note })
+    })
+    for (const cue of plan.sfx) if (inside(cue.t)) events.push({ when: cue.t - (SWELLS.includes(cue.sound) ? cue.length : 0), cue })
+    for (const kick of plan.kicks) if (inside(kick)) events.push({ when: kick, kick })
+    events.sort((x, y) => x.when - y.when)
+    region = { a, b }
+  }
+
+  function sound(lane, note) {
+    const { track, was, now } = lane
+    strike(audio.all, track, false, [note], (node) => node.connect(was.pre))
+    if (changed(track)) strike(audio.all, track, true, [note], (node) => node.connect(now.pre))
+  }
+
+  function fire(event, shift) {
+    const t = (at) => Math.max(at + shift, audio.ctx.currentTime)
+    if (event.note) return sound(audio.lanes[event.lane], { ...event.note, t: t(event.note.t) })
+    if (event.cue) {
+      const made = audio.strip({ ...event.cue, level: 1, delay: 0 })
+      const pre = audio.k.gain(0)
+      audio.fx.connect(pre.gain)
+      made.add(pre)
+      return audio.all[event.cue.sound]({ ...event.cue, t: t(event.cue.t) }, (node) => node.connect(pre), 0.5, event.cue.params)
+    }
+    for (const { track, was, now } of audio.lanes)
+      for (const [lane, depth] of [[was, track.duck], [now, state.tracks[track.name].duck]]) {
+        if (!depth) continue
+        lane.out.gain.setTargetAtTime(1 - depth, t(event.kick), 0.004)
+        lane.out.gain.setTargetAtTime(1, t(event.kick) + 0.03, plan.beat * 0.18)
+      }
+  }
+
+  function pump() {
+    if (!clock || !events.length) return
+    const ahead = audio.ctx.currentTime + (document.hidden ? 1.6 : 0.3)
+    for (;;) {
+      if (clock.next >= events.length) {
+        clock.pass++
+        clock.next = 0
+      }
+      const shift = clock.zero + clock.pass * (region.b - region.a) - region.a
+      if (events[clock.next].when + shift > ahead) return
+      fire(events[clock.next++], shift)
+    }
+  }
+
+  function stop() {
+    if (clock) clearInterval(clock.timer)
+    clock = null
+    audio?.ctx.close()
+    audio = null
+    $('#play').textContent = 'Play'
+    $('#play').classList.remove('on')
+    $('#head').style.display = 'none'
+    document.querySelectorAll('.track.live').forEach((row) => row.classList.remove('live'))
+    arrange()
+    seek(region.a, false)
+  }
+
+  function start() {
+    stop()
+    const { ctx } = boot()
+    ctx.resume()
+    clock = { zero: ctx.currentTime + 0.15, pass: 0, next: 0, timer: setInterval(pump, 25) }
+    pump()
+    $('#play').textContent = 'Stop'
+    $('#play').classList.add('on')
+  }
+
+  const middle = (track) => {
+    const sorted = track.notes.map((note) => note.midi).sort((a, b) => a - b)
+    return sorted[sorted.length >> 1] ?? 48
+  }
+  function audition(midi) {
+    const lane = boot().lanes.find(({ track }) => track.name === state.selected)
+    if (!lane) return
+    audio.ctx.resume()
+    sound(lane, { t: audio.ctx.currentTime + 0.03, length: 0.6, midi, level: 0.8 })
+  }
+
+  function knob(param, get, set) {
+    if (param.options) {
+      const select = h('select', { onchange: () => set(select.value) }, param.options.map((option) => h('option', { value: option, textContent: option, selected: option === get() })))
+      return h('div', { className: 'knob' }, h('span', { textContent: param.label }), select, h('output'))
+    }
+    if (param.toggle) {
+      const box = h('input', { type: 'checkbox', checked: Boolean(get()), onchange: () => set(box.checked) })
+      return h('label', { className: 'knob' }, h('span', { textContent: param.label }), box, h('output'))
+    }
+    const { min, max, log } = param
+    const where = (value) => (log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min))
+    const value = (at) => {
+      if (log) return Number((min * (max / min) ** at).toPrecision(3))
+      const step = param.step ?? (max - min) / 200
+      return Number((min + Math.round((at * (max - min)) / step) * step).toFixed(4))
+    }
+    const text = (x) => (Number.isInteger(x) ? String(x) : Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 0.1 ? x.toFixed(2) : x.toFixed(3)) + (param.unit ? ' ' + param.unit : '')
+    const output = h('output', { textContent: text(get()) })
+    const range = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: where(clamp(get(), min, max)) })
+    const move = (next) => {
+      set(next)
+      range.value = where(next)
+      output.textContent = text(next)
+    }
+    range.oninput = () => move(value(Number(range.value)))
+    range.ondblclick = () => move(param.value)
+    return h('label', { className: 'knob', title: 'Double-click to reset' }, h('span', { textContent: param.label }), range, output)
+  }
+
+  function drawSections() {
+    const [from, to] = state.loop
+    const whole = from === 0 && to === last
+    $('#sections').replaceChildren(
+      h('button', { className: 'all' + (whole ? ' in' : ''), textContent: 'All', onclick: () => loop(0, last) }),
+      ...plan.sections.map((section, i) => {
+        const button = h('button', {
+          className: !whole && i >= from && i <= to ? 'in' : '',
+          textContent: section.name,
+          title: section.bars + ' bars. Shift-click to stretch the loop to here.',
+          onclick: (event) => (event.shiftKey ? loop(Math.min(from, i), Math.max(to, i)) : loop(i, i)),
+        })
+        button.style.setProperty('--bars', section.bars)
+        button.dataset.section = i
+        return button
+      }),
+      h('i', { id: 'head' }),
+    )
+  }
+
+  function loop(from, to) {
+    state.loop = [from, to]
+    drawSections()
+    save()
+    if (clock) start()
+    else stop()
+    drawTracks()
+  }
+
+  function drawTracks() {
+    const toggle = (st, key, label) =>
+      h('button', {
+        className: (st[key] ? 'on ' : '') + key,
+        textContent: label,
+        title: key,
+        onclick: (event) => {
+          event.stopPropagation()
+          st[key] = !st[key]
+          levels()
+          drawTracks()
+        },
+      })
+    const inside = (t) => t >= region.a - early && t < region.b - early
+    $('#tracks').replaceChildren(
+      ...plan.tracks.map((track) => {
+        const st = state.tracks[track.name]
+        const midis = track.notes.map((note) => note.midi)
+        const row = 'track' + (track.name === state.selected ? ' sel' : '') + (track.notes.some((note) => inside(note.t)) ? '' : ' idle')
+        const now = !changed(track) ? '' : st.engine === 'score' ? track.sound + ', mix changed' : engines[st.engine].label
+        return h(
+          'div',
+          { className: row, title: row.endsWith('idle') ? 'Rests in the looped sections' : 'The dot lights while a note of this track sounds', onclick: () => select(track.name) },
+          h(
+            'div',
+            {},
+            h('b', { textContent: track.name }),
+            h('em', { className: now ? 'new' : '', textContent: now || (engines[track.sound]?.label ?? track.sound) }),
+            h('small', { textContent: ' · ' + (midis.length ? (track.pitched ? pitch(Math.min(...midis)) + '–' + pitch(Math.max(...midis)) + ' · ' : '') + midis.length + ' notes' : 'no notes') }),
+          ),
+          toggle(st, 'mute', 'M'),
+          toggle(st, 'solo', 'S'),
+        )
+      }),
+      h(
+        'div',
+        { className: 'track fx' + (plan.sfx.some((cue) => inside(cue.t)) ? '' : ' idle'), style: 'cursor: default' },
+        h('div', {}, h('b', { textContent: 'effects' }), h('em', { textContent: plan.sfx.length + ' cues, as the score has them' })),
+        toggle(state.fx, 'mute', 'M'),
+        toggle(state.fx, 'solo', 'S'),
+      ),
+    )
+  }
+
+  function select(name) {
+    state.selected = name
+    drawTracks()
+    drawPanel()
+  }
+
+  async function assign(track, change) {
+    change(state.tracks[track.name])
+    await match(track)
+    levels()
+    save()
+    drawTracks()
+    drawPanel()
+  }
+
+  function drawPanel() {
+    const track = plan.tracks.find((one) => one.name === state.selected)
+    if (!track) return $('#panel').replaceChildren(h('p', { textContent: 'This score has no tracks.' }))
+    const st = state.tracks[track.name]
+    const engine = engines[st.engine]
+    const params = st.params[st.engine]
+    const moved = () => {
+      levels()
+      save()
+      drawTracks()
+    }
+    const mix = [
+      track.pitched && { id: 'octave', label: 'Octave', min: -3, max: 3, value: track.octave, step: 1 },
+      { id: 'trim', label: 'Level', min: -40, max: 24, value: 0, unit: 'dB', step: 0.5 },
+      { id: 'reverb', label: 'Room', min: 0, max: 1, value: track.reverb },
+      { id: 'delay', label: 'Echo', min: 0, max: 1, value: track.delay },
+      { id: 'duck', label: 'Duck under the kick', min: 0, max: 1, value: track.duck },
+    ].filter(Boolean)
+    const groups = new Map()
+    for (const param of engine?.params ?? []) groups.set(param.group, [...(groups.get(param.group) ?? []), param])
+    const others = plan.tracks.filter((one) => one.pitched && one !== track)
+    const copy = (to) => async () => {
+      for (const other of to) {
+        const target = state.tracks[other.name]
+        target.engine = st.engine
+        target.params[st.engine] = { ...params }
+        target.repeat = st.repeat
+        await match(other)
+      }
+      moved()
+    }
+    const random = (param) =>
+      param.options
+        ? param.options[Math.floor(Math.random() * param.options.length)]
+        : param.toggle
+          ? Math.random() < 0.5
+          : param.log
+            ? Number((param.min * (param.max / param.min) ** Math.random()).toPrecision(3))
+            : Number((param.min + Math.round((Math.random() * (param.max - param.min)) / param.step) * param.step).toFixed(4))
+    const shown = (...parts) => $('#panel').replaceChildren(...parts.filter(Boolean))
+    shown(
+      h('h2', {}, track.name, h('small', { textContent: (engines[track.sound]?.label ?? track.sound) + ' in the score, ' + track.notes.length + ' notes' })),
+      track.pitched && h('h3', { textContent: 'Instrument' }),
+      track.pitched &&
+        h(
+          'div',
+          { className: 'engines' },
+          h('button', { className: st.engine === 'score' ? 'on' : '', onclick: () => assign(track, (to) => (to.engine = 'score')) }, h('b', { textContent: 'As in the score' }), h('span', { textContent: (engines[track.sound]?.label ?? 'The ' + track.sound + ' synth') + ', as written.' })),
+          ...Object.entries(engines).map(([id, one]) => h('button', { className: st.engine === id ? 'on' : '', onclick: () => assign(track, (to) => (to.engine = id)) }, h('b', { textContent: one.label }), h('span', { textContent: one.about }))),
+        ),
+      engine && h('h3', { textContent: 'Starting points' }),
+      engine &&
+        h(
+          'div',
+          { className: 'row' },
+          ...Object.entries(engine.presets).map(([name, preset]) => h('button', { textContent: name, onclick: () => assign(track, (to) => (to.params[to.engine] = { ...defaults(to.engine), ...preset })) })),
+          h('button', { textContent: 'Surprise me', title: 'Every setting at random', onclick: () => assign(track, (to) => engine.params.forEach((param) => (to.params[to.engine][param.id] = random(param)))) }),
+        ),
+      engine && h('h3', { textContent: engine.label }),
+      engine &&
+        h(
+          'div',
+          { className: 'groups' },
+          ...[...groups].map(([name, list]) => h('fieldset', {}, h('legend', { textContent: name }), ...list.map((param) => knob(param, () => params[param.id], (value) => ((params[param.id] = value), save()))))),
+        ),
+      h('h3', { textContent: 'On this track' }),
+      h(
+        'div',
+        { className: 'groups' },
+        h(
+          'fieldset',
+          {},
+          h('legend', { textContent: 'Mix' }),
+          ...mix.map((param) => knob(param, () => st[param.id], (value) => ((st[param.id] = value), moved()))),
+          track.pitched &&
+            knob({ label: 'Repeat long notes', options: REPEATS.map(([label]) => label) }, () => REPEATS.find(([, beats]) => beats === st.repeat)?.[0] ?? 'off', (label) => ((st.repeat = REPEATS.find(([name]) => name === label)[1]), moved())),
+          engine && h('div', { className: 'row', style: 'margin-top:8px' }, h('button', { textContent: "Match the score's level", onclick: () => assign(track, () => {}) })),
+        ),
+        engine &&
+          h(
+            'fieldset',
+            {},
+            h('legend', { textContent: 'Use this instrument on' }),
+            h(
+              'div',
+              { className: 'row' },
+              ...[...new Set(others.map((one) => one.sound))].map((kind) => h('button', { textContent: 'every ' + kind + ' track', onclick: copy(others.filter((one) => one.sound === kind)) })),
+              ...others.map((one) => h('button', { textContent: one.name, onclick: copy([one]) })),
+            ),
+          ),
+      ),
+      h('p', { className: 'hint' }, 'Settings reach the next note played. ', h('kbd', { textContent: 'space' }), ' plays and stops, ', h('kbd', { textContent: 'c' }), ' switches to the score as written and back, and ', h('kbd', { textContent: 'a w s e d f t g y h u j k' }), ' play this track.'),
+    )
+  }
+
+  $('#play').onclick = () => (clock ? stop() : start())
+  $('#compare').onclick = () => {
+    state.compare = !state.compare
+    $('#compare').classList.toggle('on', state.compare)
+    levels()
+  }
+  $('#volume').oninput = (event) => {
+    state.volume = Number(event.target.value)
+    levels()
+  }
+  $('#write').onclick = async () => {
+    await flush()
+    const written = await post('/_apply', {})
+    if (written?.ok) location.reload()
+    else say(written ? await written.text() : 'not written: is the lab still running?')
+  }
+  const KEYS = 'awsedftgyhujk'
+  document.addEventListener('keydown', (event) => {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || /^(SELECT|TEXTAREA)$/.test(event.target.tagName)) return
+    if (event.code === 'Space') {
+      event.preventDefault()
+      $('#play').click()
+    } else if (event.key === 'c') $('#compare').click()
+    else if (KEYS.includes(event.key)) {
+      const track = plan.tracks.find((one) => one.name === state.selected)
+      if (track) audition(Math.floor(middle(track) / 12) * 12 + KEYS.indexOf(event.key))
+    }
+  })
+
+  const scope = new Float32Array(2048)
+  function frame() {
+    requestAnimationFrame(frame)
+    const bar = $('#meter i')
+    if (!audio) {
+      bar.style.width = '0'
+      return
+    }
+    audio.tap.getFloatTimeDomainData(scope)
+    const peak = scope.reduce((top, sample) => Math.max(top, Math.abs(sample)), 0)
+    $('#meter').dataset.peak = peak.toFixed(4)
+    bar.style.width = clamp((20 * Math.log10(peak + 1e-6) + 48) / 48, 0, 1) * 100 + '%'
+    bar.classList.toggle('hot', peak >= 1)
+    const head = $('#head')
+    if (!clock || !head) return
+    const length = region.b - region.a
+    const began = audio.ctx.currentTime >= clock.zero
+    const at = region.a + ((((audio.ctx.currentTime - clock.zero) % length) + length) % length)
+    seek(began ? at : region.a, began)
+    $('#picture').dataset.at = at.toFixed(3)
+    const sounding = (list) => began && list.some((note) => note.t <= at && at < note.t + note.length)
+    document.querySelectorAll('.track').forEach((row, i) => row.classList.toggle('live', sounding(plan.tracks[i]?.notes ?? plan.sfx)))
+    const i = plan.sections.findIndex((section) => at < section.end)
+    const button = $('#sections [data-section="' + i + '"]')
+    if (!button) return (head.style.display = 'none')
+    const section = plan.sections[i]
+    head.style.display = 'block'
+    head.style.left = button.offsetLeft + (button.offsetWidth * (at - section.start)) / (section.end - section.start) + 'px'
+  }
+
+  arrange()
+  drawSections()
+  drawTracks()
+  drawPanel()
+  seek(region.a, false)
+  requestAnimationFrame(frame)
+  window.lab = { state, plan }
+  const count = plan.tracks.filter(changed).length
+  $('#write').disabled = !count
+  if (count) $('#write').textContent = 'Write ' + count + (count > 1 ? ' tracks' : ' track') + ' to the score'
+  if (plan.silent) say(plan.silent + ' cues wait on cuts this picture lacks')
+  else if (!$('#status').textContent) say(count ? 'draft loaded from lab.json' : '')
+</script>
+</html>

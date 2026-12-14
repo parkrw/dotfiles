@@ -9,7 +9,7 @@ allowed-tools: Bash(node ~/.claude/skills/video-engine/demo.mjs:*)
 A video is one directory holding a `score.json` and a `page.html`. `demo.mjs` synthesises the score to a wav, sets a single time value on the page for each frame, screenshots it, and pipes frames and sound to ffmpeg.
 
 ```bash
-node ~/.claude/skills/video-engine/demo.mjs <score|audio|fit|info|sheet|strip|motion|render|preview> <dir> [options]
+node ~/.claude/skills/video-engine/demo.mjs <score|audio|fit|info|sheet|strip|motion|render|preview|lab> <dir> [options]
 node ~/.claude/skills/video-engine/demo.mjs help [command]
 ```
 
@@ -26,6 +26,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `motion` | A row per cut (seconds, share of frames with no change, longest hold, peak change), then every dead hold, stall and jump with its time. |
 | `render` | `out/demo.mp4`, with the score's sound when there is a `score.json`. |
 | `preview` | Prints a URL serving the page with a scrubber and a rate slider, playing `out/audio.wav` with the picture. Run it in the background. |
+| `lab` | Prints a URL serving the sound lab: the score played live in the browser beside the picture, every track's mix and each pitched track's instrument adjustable, written into `score.json` on a button. Run it in the background. |
 
 | Option | Default | Use |
 | --- | --- | --- |
@@ -34,7 +35,8 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--scale N` | `1` | Output pixels per stage pixel: `0.5` for a draft, `2` turns a 1920x1080 stage into 4K. |
 | `--audio FILE` | the score | `render` with this sound file instead, such as a track a person made. |
 | `--silent` | off | `render` without sound. |
-| `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`. |
+| `--video FILE` | the page | `audio` takes its cuts from this video's hard cuts and writes `out/<name>-sound.mp4`; `lab` shows it beside the sound. |
+| `--apply` | off | `lab` writes its draft into `score.json` and exits. |
 | `--sections LIST` | none | `score` lays out these sections, e.g. `intro:2,break:6,drop:4,peak:8,tail:4`. |
 | `--style NAME` | `house` | `score` writes this style: `house`, `funk`, `deep` or `halftime`. |
 | `--bpm A-B` | `80-140` | Tempos `fit` tries; one tempo prints that tempo's table. |
@@ -46,7 +48,7 @@ Run it from a project root that has `@playwright/test`, as `measure-ui` does. `a
 | `--json` | off | `audio`, `fit` and `motion` print JSON. |
 | `--out FILE` | `<dir>/out/...` | Output path; a directory for `strip`. |
 | `--page FILE` | `page.html` | Page inside the directory. |
-| `--port N` | `4400` | Preview port. |
+| `--port N` | `4400` | Preview or lab port. |
 
 Exit 1 names what the page or the score got wrong: a missing image, a script error, a cut without a duration, an unknown sound, a cue for a cut that is not there. Exit 2 is a usage error.
 
@@ -75,6 +77,7 @@ Exit 1 names what the page or the score got wrong: a missing image, a script err
 - `sections` lay the music out in bars, end to end. `audio` prints each one's start and end in seconds.
 - A track plays one `sound`. A pattern is `bars` long (default 1) and holds `notes`, each `[beat, pitch, beats long, level]` with the beat counted from 0, or `steps`, a string spread evenly over the pattern: `x` a hit, `X` an accent, `o` a ghost note, `.` a rest, spaces ignored. A pitch is a name (`F#3`), a MIDI number, or a list for a chord; `pitch` on a pattern is the pitch of its steps.
 - `play` names the pattern for each section, or a list of patterns played in turn; a track left out of a section rests there. A string or list in place of the object plays in every section.
+- A track on an instrument (`"sound": "organ"`) takes that instrument's settings in `params`; the lab writes them. A cue on an instrument takes `params` too. Any pitched track takes `octave`, a whole number of octaves up or down, and `repeat`, a number of beats: a longer note is struck again that often.
 - Track mix: `gain` in dB, `pan` from -1 to 1, `reverb` and `delay` from 0 to 1, `duck` (how far each kick pushes the track down, 0 to 1) and `tone` (brightness, 0 to 1).
 - An `sfx` cue takes its time from one of `cut` (that cut's entrance), `section`, `bar` (with `beat`), or `at` in seconds, plus `offset` seconds. A cue on a cut follows the cut when the page is retimed. `repeat` and `every` play it again at that spacing, each one varied a little: key presses under typed text.
 - Score-wide: `swing` from 0 to 0.5, `human` (0 makes every note exact; 1 is the default drift in time and level), `seed`, `lufs` (default -16), `offset` (seconds before bar 1).
@@ -84,6 +87,7 @@ Exit 1 names what the page or the score got wrong: a missing image, a script err
 | Kind | Sounds |
 | --- | --- |
 | Pitched | `pad`, `keys`, `pluck`, `bell`, `bass`, `sub` |
+| Instruments, pitched, set in the lab | `organ`, `fm`, `string`, `mallet`, `piano`, `choir`, `glass`, `fold`, `boom`, `reed` |
 | Drums | `kick`, `snare`, `clap`, `hat`, `openhat`, `rim`, `shaker` |
 | Swells, which end on their time | `whoosh`, `riser`, `reverse` |
 | Hits, which start on it | `impact`, `drop`, `click`, `tick`, `pop`, `key` |
@@ -99,6 +103,17 @@ Write the music as a person would arrange it:
 - Use sound effects sparingly and mark only what moves: a swell into a cut, a hit on it, a click or key under the pointer or the text. Check each one against a `strip` of the frame it marks.
 
 Nothing here can hear. `audio` shows that the mix is balanced and that hits land on cuts; whether it is good is the human's call, from `preview`. A track a person made goes in with `render --audio FILE`; `audio FILE` measures it.
+
+## The lab
+
+`lab <dir>` is where the human changes the sound by ear. It plays the score live in the browser, looping any run of its sections, with the page beside it seeked to the sound's clock; `--video FILE` shows a video file there instead, its hard cuts timing the cues. A cue timed by a cut the picture lacks stays silent in the lab.
+
+- Every track has mute, solo, level, room, echo and duck, and a dot that lights while it sounds. The effects play as one row with mute and solo.
+- A pitched track also takes an octave, a repeat for long notes and an instrument with its own sliders and starting points: tonewheel organ (`organ`), two-operator FM (`fm`), plucked string (`string`), mallet (`mallet`), felt piano (`piano`), voices (`choir`), bowed glass (`glass`), wavefolder (`fold`), sine bass (`boom`) and reed organ (`reed`). A new instrument starts at the level of the sound it replaces.
+- "As in the score" plays every track as `score.json` has it, to compare.
+- Changes are a draft in `<dir>/lab.json` until "Write to the score", or `lab <dir> --apply`, moves them into `score.json` and clears the draft. A track's draft is dropped once the score's own settings for that track change under it.
+
+After a write, run `audio` and remux or `render`: the mp4 holds the old sound until then. The instruments are in `instruments.js`.
 
 ## House style
 
@@ -264,7 +279,7 @@ A new video starts with its sound:
 4. `strip --cuts N`, then Read the PNG: a transition is judged from its frames in order, never from one still. Shorten `--window` for a fast move.
 5. `motion`, then `strip --at <time>` for each entry, and Read it before deciding whether it is a fault. A jump is often a pop with no ease or a frame of empty background between two pages; a hard cut placed inside a cut also lists as one. `motion` does not count words, so check each text's hold against Text yourself; a move too fast stays the human's note.
 6. Add the `sfx` cues for what the cuts now show, by `cut` and `offset`. Run `audio` again: `off the beat` should be 0 ms for every cut, and `nearest hit` shows which entrances a sound marks.
-7. Pacing and sound are the human's call: start `preview` and give them the URL.
+7. Pacing and sound are the human's call: start `preview` and give them the URL, or `lab` when it is the sound they want to change.
 8. `render --scale 0.5` for a draft, `render` or `render --scale 2` for the final.
 
 A video that already exists gets sound written to it:

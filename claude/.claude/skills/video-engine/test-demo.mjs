@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SOUNDS, plan } from './audio.mjs'
+import { ENGINES, SOUNDS, plan } from './audio.mjs'
+import { launch } from './browser.mjs'
 
 const DEMO = join(dirname(fileURLToPath(import.meta.url)), 'demo.mjs')
 const WIDTH = 320
@@ -473,4 +476,180 @@ test('a score with an unknown sound or a cue for a missing cut fails the run and
   const cut = demo('render', scored({ ...SCORE, sfx: [{ sound: 'impact', cut: 9 }] }))
   assert.equal(cut.status, 1)
   assert.match(cut.stderr, /sfx 1: cut 9 is not one of cuts 1-2/)
+})
+
+const LAB_SCORE = {
+  bpm: 120,
+  sections: [{ name: 'a', bars: 1 }, { name: 'b', bars: 1 }],
+  tracks: [
+    { name: 'low', sound: 'bass', patterns: { one: { notes: [[0, 'D2', 2]] } }, play: { b: 'one' } },
+    { name: 'kick', sound: 'kick', patterns: { four: { steps: 'x...x...x...x...' } } },
+  ],
+  sfx: [{ sound: 'impact', cut: 2 }, { sound: 'click', at: 1 }],
+}
+
+async function lab(t, score = LAB_SCORE, ...args) {
+  const dir = mkdtempSync(join(tmpdir(), 'video-engine-'))
+  writeFileSync(join(dir, 'score.json'), JSON.stringify(score))
+  const child = spawn('node', [DEMO, 'lab', dir, '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'inherit'] })
+  t.after(() => child.kill())
+  const [line] = await once(child.stdout, 'data')
+  return { dir, url: String(line).trim() }
+}
+
+const post = (url, body, headers = {}) =>
+  fetch(`${url}_lab.json`, { method: 'POST', headers: { 'content-type': 'application/json', origin: new URL(url).origin, ...headers }, body })
+
+test('lab serves the score as timed notes, marks the tracks an instrument can replace, and needs no page', async (t) => {
+  const { url } = await lab(t)
+  const planned = await (await fetch(`${url}_plan.json`)).json()
+  assert.deepEqual(planned.tracks.map(({ name, pitched }) => ({ name, pitched })), [
+    { name: 'low', pitched: true },
+    { name: 'kick', pitched: false },
+  ])
+  assert.deepEqual(planned.tracks[0].notes.map(({ midi, length }) => ({ midi, length })), [{ midi: 38, length: 1 }])
+  near(planned.tracks[0].notes[0].t, 2, 0.01)
+  assert.equal(planned.kicks.length, 8)
+  assert.deepEqual(planned.sfx.map(({ sound, t }) => ({ sound, t })), [{ sound: 'click', t: 1 }])
+  assert.equal(planned.silent, 1)
+  const cut = await (await fetch(`${url}_plan.json?cuts=0,1.5`)).json()
+  assert.deepEqual(cut.sfx.map(({ sound, t }) => ({ sound, t })), [{ sound: 'impact', t: 1.5 }, { sound: 'click', t: 1 }])
+  const { page, video } = await (await fetch(`${url}_info.json`)).json()
+  assert.deepEqual({ page, video }, { page: null, video: false })
+  assert.match(await (await fetch(url)).text(), /Sound lab/)
+})
+
+test('lab keeps what its own page posts in lab.json and hands it back', async (t) => {
+  const { dir, url } = await lab(t)
+  assert.deepEqual(await (await fetch(`${url}_lab.json`)).json(), {})
+  const settings = JSON.stringify({ tracks: { low: { engine: 'organ' } } })
+  assert.equal((await post(url, settings)).status, 204)
+  assert.equal(readFileSync(join(dir, 'lab.json'), 'utf8'), settings)
+  assert.deepEqual(await (await fetch(`${url}_lab.json`)).json(), JSON.parse(settings))
+  assert.equal((await post(url, '{not json')).status, 400)
+  assert.equal(readFileSync(join(dir, 'lab.json'), 'utf8'), settings)
+})
+
+test('lab refuses a post from another site, a form post, and any request under another host name', async (t) => {
+  const { dir, url } = await lab(t)
+  assert.equal((await post(url, '{}', { origin: 'http://elsewhere.test' })).status, 403)
+  assert.equal((await post(url, '{}', { 'content-type': 'text/plain' })).status, 403)
+  assert.equal((await fetch(`${url}_apply`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://elsewhere.test' }, body: '{}' })).status, 403)
+  const rebound = await new Promise((resolve) => request(`${url}_plan.json`, { headers: { host: 'elsewhere.test' } }, resolve).end())
+  assert.equal(rebound.statusCode, 403)
+  assert.equal(existsSync(join(dir, 'lab.json')), false)
+})
+
+test('every lab instrument sounds at each of its starting points, loudest at the note and never past full scale', async (t) => {
+  const browser = await launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  for (const name of ['synth.js', 'instruments.js']) await page.addScriptTag({ path: join(dirname(DEMO), name) })
+  const rows = await page.evaluate(async () => {
+    const rate = 48000
+    const rows = []
+    for (const [id, engine] of Object.entries(window.instruments.engines))
+      for (const [preset, params] of Object.entries(engine.presets)) {
+        const ctx = new OfflineAudioContext(2, rate * 3, rate)
+        window.instruments.voices(window.synth.kit(ctx, window.synth.random(1)))[id]({ t: 1, length: 1, midi: 45, level: 0.8 }, (node) => node.connect(ctx.destination), 0.5, params)
+        const buffer = await ctx.startRendering()
+        const top = (from, to) => Math.max(...[0, 1].map((channel) => buffer.getChannelData(channel).subarray(from * rate, to * rate).reduce((most, sample) => Math.max(most, Math.abs(sample)), 0)))
+        rows.push({ name: `${id} ${preset}`, before: top(0, 0.99), note: top(1, 2), whole: top(0, 3) })
+      }
+    return rows
+  })
+  assert.ok(rows.length >= 40, `${rows.length} starting points`)
+  assert.deepEqual(rows.filter((row) => !(row.before === 0 && row.note > 0.02 && row.whole <= 1)), [])
+})
+
+const write = (url) => fetch(`${url}_apply`, { method: 'POST', headers: { 'content-type': 'application/json', origin: new URL(url).origin }, body: '{}' })
+
+test('lab writes a draft into score.json and clears it, and leaves alone a draft made on a track the score has since changed', async (t) => {
+  const { dir, url } = await lab(t)
+  const file = join(dir, 'score.json')
+  const before = readFileSync(file, 'utf8')
+  const [low] = (await (await fetch(`${url}_plan.json`)).json()).tracks
+  const pick = { engine: 'boom', params: { boom: { punch: 0 }, organ: { drive: 1 } }, octave: 1, repeat: 1, trim: -3, reverb: 0.2, delay: 0, duck: 0.4 }
+  await post(url, JSON.stringify({ tracks: { low: { ...pick, base: 'another score' } } }))
+  assert.deepEqual(await (await write(url)).json(), [])
+  assert.equal(readFileSync(file, 'utf8'), before)
+
+  await post(url, JSON.stringify({ tracks: { low: { ...pick, base: low.base } } }))
+  assert.deepEqual(await (await write(url)).json(), ['low'])
+  const after = JSON.parse(readFileSync(file, 'utf8'))
+  const { patterns, play, ...settings } = after.tracks[0]
+  assert.deepEqual(settings, { name: 'low', sound: 'boom', params: { punch: 0 }, octave: 1, repeat: 1, gain: -3, reverb: 0.2, delay: 0, duck: 0.4 })
+  assert.deepEqual({ ...after, tracks: [{ ...LAB_SCORE.tracks[0] }, after.tracks[1]] }, LAB_SCORE)
+  assert.equal(readFileSync(file, 'utf8'), `${JSON.stringify(after)}\n`)
+  assert.equal(existsSync(join(dir, 'lab.json')), false)
+  assert.match(ok('lab', dir, '--apply'), /no change/)
+})
+
+test('lab refuses to write a draft that would leave a score audio cannot play', async (t) => {
+  const { dir, url } = await lab(t)
+  const before = readFileSync(join(dir, 'score.json'), 'utf8')
+  const [low] = (await (await fetch(`${url}_plan.json`)).json()).tracks
+  await post(url, JSON.stringify({ tracks: { low: { engine: 'score', octave: 0.5, base: low.base } } }))
+  const refused = await write(url)
+  assert.equal(refused.status, 422)
+  assert.match(await refused.text(), /low: octave must be a whole number/)
+  assert.equal(readFileSync(join(dir, 'score.json'), 'utf8'), before)
+})
+
+const held = (track) => {
+  const dir = mkdtempSync(join(tmpdir(), 'video-engine-'))
+  const score = { bpm: 120, human: 0, sections: [{ name: 'a', bars: 1 }], tracks: [{ reverb: 0, patterns: { one: { notes: [[0, 'C2', 4]] } }, ...track }] }
+  writeFileSync(join(dir, 'score.json'), JSON.stringify(score))
+  return audio(dir)
+}
+
+test('audio plays a track on a lab instrument, with the settings, the octave and the repeat the track gives', () => {
+  const sine = { sound: 'boom', params: { punch: 0, click: 0, drive: 0 } }
+  const low = held(sine).bands
+  const high = held({ ...sine, octave: 2 }).bands
+  assert.ok(low.bass > low.mid && high.mid > high.bass, JSON.stringify({ low, high }))
+
+  const stops = (bars) => held({ sound: 'organ', params: { b16: 0, b513: 0, b8: 0, click: 0, drive: 0, ...bars } }).bands
+  const [foot, whistle] = [stops({ b8: 8 }), stops({ b1: 8 })]
+  assert.ok(foot.bass > foot.mid && whistle.mid > whistle.bass, JSON.stringify({ foot, whistle }))
+
+  const struck = (track) => held({ sound: 'mallet', params: { decay: 0.15 }, ...track }).hits.map((hit) => Number(hit.at.toFixed(1)))
+  assert.deepEqual(struck({}), [0])
+  assert.deepEqual(struck({ repeat: 1 }), [0, 0.5, 1, 1.5])
+})
+
+test('a score with every lab instrument renders to the same bytes twice', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'video-engine-'))
+  const tracks = Object.keys(ENGINES).map((sound, i) => ({ sound, pan: i % 2 ? 0.3 : -0.3, reverb: 0.3, delay: 0.2, duck: 0.5, patterns: { one: { notes: [[0, ['C3', 'G3'], 3]] } } }))
+  tracks.push({ sound: 'kick', patterns: { four: { steps: 'x...x...x...x...' } } })
+  writeFileSync(join(dir, 'score.json'), JSON.stringify({ bpm: 120, sections: [{ name: 'a', bars: 2 }], tracks }))
+  const first = sha(audio(dir).file)
+  assert.equal(sha(audio(dir).file), first)
+})
+
+test('a track whose octave is not a whole number fails the run and names the track', () => {
+  const run = demo('audio', scored({ ...SCORE, tracks: [{ name: 'low', sound: 'bass', octave: 1.5, patterns: { one: { notes: [[0, 'C2', 1]] } } }], sfx: [] }))
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /track low: octave must be a whole number/)
+})
+
+test('lab --video serves the video in ranges and times a cue from its hard cut', async (t) => {
+  const clip = ok('render', project(), '--fps', '10')
+  const { url } = await lab(t, LAB_SCORE, '--video', clip)
+  const shot = await (await fetch(`${url}_info.json`)).json()
+  assert.equal(shot.video, true)
+  near(shot.duration, 2, 0.11)
+  const { sfx } = await (await fetch(`${url}_plan.json`)).json()
+  near(sfx.find((cue) => cue.sound === 'impact').t, 1, 0.11)
+  const part = await fetch(`${url}_video`, { headers: { range: 'bytes=4-11' } })
+  assert.equal(part.status, 206)
+  assert.equal(part.headers.get('content-range'), `bytes 4-11/${readFileSync(clip).length}`)
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), readFileSync(clip).subarray(4, 12))
+})
+
+test('a cue on a lab instrument plays with the settings it gives', () => {
+  const stop = (bar) => ({ sound: 'organ', at: 0.2, length: 1, pitch: 'C2', reverb: 0, params: { b16: 0, b513: 0, b8: 0, click: 0, drive: 0, [bar]: 8 } })
+  const bands = (bar) => audio(scored({ bpm: 120, sfx: [stop(bar)] })).bands
+  const [foot, whistle] = [bands('b8'), bands('b1')]
+  assert.ok(foot.bass > foot.mid && whistle.mid > whistle.bass, JSON.stringify({ foot, whistle }))
 })

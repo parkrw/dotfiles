@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const RATE = 48000
 const SYNTH = join(dirname(fileURLToPath(import.meta.url)), 'synth.js')
+const INSTRUMENTS = join(dirname(fileURLToPath(import.meta.url)), 'instruments.js')
 const REVERB_TAIL = 2.5
 // Chromium's DynamicsCompressorNode delays its output by this look-ahead.
 const LOOKAHEAD = 0.006
@@ -50,6 +51,13 @@ export const SOUNDS = {
   pop: { pitch: 'C4', reverb: 0.1 },
   key: { reverb: 0.04 },
 }
+
+// The lab's instruments are sounds too, each with the settings its track gives in "params".
+const shelf = {}
+new Function('window', readFileSync(INSTRUMENTS, 'utf8'))(shelf)
+export const ENGINES = shelf.instruments.engines
+for (const name of Object.keys(ENGINES)) SOUNDS[name] = { pitch: 'C3', loose: name === 'boom' ? 0 : 0.004, instrument: true }
+export const PITCHED = ['pad', 'keys', 'pluck', 'bell', 'bass', 'sub', ...Object.keys(ENGINES)]
 
 const STEP = { x: 0.8, X: 1, o: 0.45 }
 const SEMITONE = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
@@ -123,6 +131,8 @@ export function plan(score, { cuts, duration = 0 } = {}) {
     const where = `track ${track.name ?? i + 1}`
     const defaults = sound(track.sound, where)
     if (!sections.length) throw new ScoreError(`${where}: a score with tracks needs sections`)
+    if (!Number.isInteger(track.octave ?? 0)) throw new ScoreError(`${where}: octave must be a whole number`)
+    if (!((track.repeat ?? 0) >= 0)) throw new ScoreError(`${where}: repeat is a number of beats, 0 or more`)
     const patterns = track.patterns ?? {}
     const play = track.play ?? Object.keys(patterns)[0]
     const everywhere = typeof play === 'string' || Array.isArray(play)
@@ -160,6 +170,9 @@ export function plan(score, { cuts, duration = 0 } = {}) {
       delay: track.delay ?? defaults.delay ?? 0,
       duck: track.duck ?? defaults.duck ?? 0,
       tone: track.tone ?? 0.5,
+      params: track.params,
+      octave: track.octave ?? 0,
+      repeat: track.repeat ?? 0,
       notes,
     }
   })
@@ -190,6 +203,7 @@ export function plan(score, { cuts, duration = 0 } = {}) {
       vary: rand(),
       side: cue.pan ?? 0,
       reverb: cue.reverb ?? defaults.reverb ?? 0,
+      params: cue.params,
     }))
   })
 
@@ -216,6 +230,7 @@ export async function synthesise(browser, planned) {
   const context = await browser.newContext()
   const page = await context.newPage()
   await page.addScriptTag({ path: SYNTH })
+  await page.addScriptTag({ path: INSTRUMENTS })
   await page.evaluate((score) => window.synth.render(score), planned)
   const shift = Math.round(LOOKAHEAD * RATE)
   const channels = []
