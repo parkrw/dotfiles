@@ -653,3 +653,47 @@ test('a cue on a lab instrument plays with the settings it gives', () => {
   const [foot, whistle] = [bands('b8'), bands('b1')]
   assert.ok(foot.bass > foot.mid && whistle.mid > whistle.bass, JSON.stringify({ foot, whistle }))
 })
+
+test('lab writes recorded notes onto a track beside the notes it has, and a new part as a track at the end', async (t) => {
+  const { dir, url } = await lab(t)
+  const [low] = (await (await fetch(`${url}_plan.json`)).json()).tracks
+  const tracks = {
+    low: { engine: 'score', takes: { b: [[1, 50, 0.5, 0.7]] }, base: low.base },
+    lead: { engine: 'mallet', params: { mallet: { decay: 0.3 } }, trim: 2, takes: { a: [[2.5, 64, 0.25, 0.6], [0, 60, 1, 0.8]] }, base: 'new' },
+  }
+  await post(url, JSON.stringify({ parts: [{ name: 'lead', sound: 'piano' }], tracks }))
+  assert.deepEqual(await (await write(url)).json(), ['low', 'lead'])
+  const after = JSON.parse(readFileSync(join(dir, 'score.json'), 'utf8'))
+  assert.deepEqual(after.tracks[0].patterns, { one: LAB_SCORE.tracks[0].patterns.one, 'b take': { bars: 1, notes: [[0, 'D2', 2, 0.8], [1, 'D3', 0.5, 0.7]] } })
+  assert.deepEqual(after.tracks[0].play, { b: 'b take' })
+  assert.deepEqual(after.tracks.at(-1), {
+    name: 'lead',
+    sound: 'mallet',
+    params: { decay: 0.3 },
+    gain: -10,
+    reverb: 0.2,
+    delay: 0,
+    duck: 0,
+    patterns: { 'a take': { bars: 1, notes: [[0, 'C4', 1, 0.8], [2.5, 'E4', 0.25, 0.6]] } },
+    play: { a: 'a take' },
+  })
+  const heard = (await (await fetch(`${url}_plan.json`)).json()).tracks.at(-1)
+  assert.deepEqual(heard.notes.map((note) => note.midi), [60, 64])
+  near(heard.notes[1].t, 1.25, 0.01)
+})
+
+test('lab keeps the part of a draft it could not write, and refuses recorded notes for a section the score lacks', async (t) => {
+  const { dir, url } = await lab(t)
+  const [low] = (await (await fetch(`${url}_plan.json`)).json()).tracks
+  await post(url, JSON.stringify({ tracks: { low: { engine: 'score', trim: -2, base: low.base }, kick: { engine: 'score', trim: 3, base: 'another score' } } }))
+  assert.deepEqual(await (await write(url)).json(), ['low'])
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dir, 'lab.json'), 'utf8')).tracks), ['kick'])
+
+  const before = readFileSync(join(dir, 'score.json'), 'utf8')
+  const [again] = (await (await fetch(`${url}_plan.json`)).json()).tracks
+  await post(url, JSON.stringify({ tracks: { low: { engine: 'score', takes: { nowhere: [[0, 60, 1, 0.8]] }, base: again.base } } }))
+  const refused = await write(url)
+  assert.equal(refused.status, 422)
+  assert.match(await refused.text(), /low has notes for a section the score lacks, nowhere/)
+  assert.equal(readFileSync(join(dir, 'score.json'), 'utf8'), before)
+})
