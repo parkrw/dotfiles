@@ -42,7 +42,13 @@ Before step 0, without printing it:
    - The PR title and body, its linked issue (`gh issue view N`), and the commits: `git log --format='%h %s%n%b' <base>..<head>`.
    - Review findings: runs on this branch in `claude-review-stats --json --repo <checkout>`.
    - The surrounding code: callers, the tests, the rules file.
-3. **Panel.** Read `${CLAUDE_SKILL_DIR}/../shared/panel.md` and write its voices from the issue, the plan section, the brief and the base's code at the paths the stat lists (`git show <base>:<path>`), never from the handoff, the commits or the PR body, which describe the implementation. Then read `git diff <base>...<head>` (`gh pr diff N`) and fill the table, its middle column `Branch state`, and the `Best:` line.
+3. **Panel.** Read `${CLAUDE_SKILL_DIR}/../shared/panel.md`. One subagent writes its voices, so no voice has seen the diff. Print `panel: 1 subagent on <model>, writes the voices without the diff`, then spawn it: `model` this session's own, which the user has approved for this spawn, `description: "walk panel"`, no `subagent_type`. Its prompt carries only:
+   - the path of `panel.md`, to read;
+   - the issue, the plan section, the row brief and the plan's decisions, verbatim - never the handoff, the calls, the commits or the PR body, which describe the implementation;
+   - the checkout, `<base>` and the paths the stat lists;
+   - its rules: read code only at the base, every git command naming `<base>` as its rev (`git -C <checkout> show <base>:<path>`, `git -C <checkout> grep -n <pattern> <base>`, `git -C <checkout> log <base>`); never a file on disk, the branch, the PR or `git diff`; edit nothing; reply with the Voices lines alone.
+
+   While it runs, read `git diff <base>...<head>` (`gh pr diff N`). Then print its voices unedited and fill the table, its middle column `Branch state`, and the `Best:` line from them.
 4. **Steps.** Group hunks by concern in dependency order: data and schema, then logic, then callers, then UI, each with the tests that prove it. A step prints at most about 35 lines; a large hunk splits across steps.
 
 ## Step 0 - Orient

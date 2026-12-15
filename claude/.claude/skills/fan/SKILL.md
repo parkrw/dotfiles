@@ -131,7 +131,7 @@ Read-only. Record the result as the `## Voice` block. Re-measure when the block 
 | Measure | Command | Record |
 | --- | --- | --- |
 | rules | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md` | the template to fill; anything the rules say about issues, branches, PRs |
-| lead | `git shortlog -sn --no-merges \| head -3` | the login to measure |
+| lead | `git shortlog -sn --no-merges HEAD \| head -3` | the login to measure |
 | issues *(issues: yes)* | `gh issue list --author <lead> --state all --limit 20 --json title,body,labels,assignees` | title case and length; body shape (paragraph, headings, checklist); labels in use; whether any body holds `- [ ] #N` (then a tracking issue is in voice; otherwise never) |
 | labels | `gh label list` | the set; a label the lead does not put on similar issues is not used |
 | PRs | `gh pr list --author <lead> --state merged --limit 20 --json title,body,headRefName,mergeCommit` | title shape; body shape; how the issue is linked (`closes #N`, `fixes #N`, `#N` in the title, none); branch naming; squash or merge |
