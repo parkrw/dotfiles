@@ -88,7 +88,7 @@ Run it in the background and wait for it; a review takes minutes and a foregroun
   Then fix each finding that is not disputed in `"$worktree"`, most severe first, as a class, not an instance - most later-round findings land in a file an earlier round flagged:
   - Grep `git -C "$worktree" diff origin/<default>...HEAD`, the diff the reviewer reads, for the same pattern and fix every occurrence, not only the line cited.
   - Add the test that fails without the fix, if the repo has tests; for a confirmed finding, that is its proof test. A doc or prose finding needs none.
-  - A finding that is wrong gets no code change. Keep it, as `path:line - defect - reason`, for the PR body's `Disputed findings` section: the human sees every finding the author dismissed.
+  - A finding that is wrong gets no code change. Log it at once as a `call` event, `disputed: path:line - defect - reason`, or keep it in the session when the task has no tasklog row, for the PR body's `Disputed findings` section: the human sees every finding the author dismissed.
 
   Then `git -C "$worktree" add <path>...` and rerun Check step 2's commands on what is staged: a fix is new code the checkers have not seen. Its related tests are the test files the fix touched and those covering the source it touched. Fix what fails and add those paths again, or name it as left out and why, as Check allows. Then `git -C "$worktree" commit -m '<fix subject>'` and start round N+1.
 
@@ -98,7 +98,7 @@ However the loop ends, when a fix was committed since round 1, rerun on HEAD Che
 
 ## 5. Hand off
 
-Before Ship pushes or prints the block below, write the PR body with the Write tool to Check step 7's `<body-file>`. The body ends with `Disputed findings` when step 4 judged any wrong and `Closes #N` when it finishes an issue. It never mentions conflicts, their resolution, or the rebase or merge: integration is plumbing, not the change. Every `gh pr create` reads it with `--body-file`: finding text carries apostrophes and backticks that a quoted `--body` breaks on.
+Before Ship pushes or prints the block below, write the PR body with the Write tool to Check step 7's `<body-file>`. The body ends with `Disputed findings` when step 4 judged any wrong - every `disputed:` line of the row's `tasklog brief`, earlier sessions' among them - and `Closes #N` when it finishes an issue. It never mentions conflicts, their resolution, or the rebase or merge: integration is plumbing, not the change. Every `gh pr create` reads it with `--body-file`: finding text carries apostrophes and backticks that a quoted `--body` breaks on.
 
 No fetch, no second rebase or merge and no re-review: push the branch as reviewed, even when `<default>` has moved since step 3a.
 

@@ -72,7 +72,7 @@ Two heads on one repo share nothing in `$LANES`: neither renames the other's mar
 | --- | --- |
 | `tasklog` plan `$PLAN` | the task table: one row per task, with its state, issue, est, owns, deps, model, effort, branch, worktree, PR |
 | `$FAN/plan.md` | goal, Voice block, Refs, a `### <code> <slug>` section per row (the rows' `ref`), each row's slug and pane, an append-only log; the plan file of a plan fan made |
-| `tasklog event`s on the row | its brief, its worker's `blocked` stops and `handoff`s (PR URL and verdict), progress at a context ceiling |
+| `tasklog event`s on the row | its brief, its worker's `call`s and `note`s as they happen, `blocked` stops and `handoff`s (PR URL and verdict), progress at a context ceiling |
 
 `plan.md`:
 
@@ -209,7 +209,7 @@ The head stays in this checkout and does not implement during a batch.
    tmux send-keys -t "$pane" -l "/ftl --row $PLAN NN --ship"; sleep 1; tmux send-keys -t "$pane" Enter
    ```
 
-   `ftl --row` reads the row's plan section, brief and latest progress from tasklog, works in the pane's worktree on the row's branch, writes only inside its `owns`, measures the lead's voice itself, logs every stop to the row as `blocked` with a `blocked` event, and ships: review loop, PR, CI green, then `handoff` with the PR URL and verdict.
+   `ftl --row` reads the row's plan section, brief, calls, notes and latest progress from tasklog, works in the pane's worktree on the row's branch, writes only inside its `owns`, measures the lead's voice itself, logs every stop to the row as `blocked` with a `blocked` event, and ships: review loop, PR, CI green, then `handoff` with the PR URL and verdict.
 
    Name panes for the human only (`tmux select-pane -t <pane> -T NN-<slug>`); Claude Code overwrites its pane title within seconds, so nothing keys off it. Confirm with `tmux list-panes -t "$win" -F '#{pane_id} #{pane_dead} #{pane_current_path}'`: N panes, right worktrees, `pane_dead` 0. Write each row's pane in `plan.md`. Report the code → pane → worktree → branch mapping to the user, with `prefix + z` to zoom a pane.
 7. **Supervise.** One persistent `Monitor` over the rows' tasklog events: a line per new `handoff` or `blocked` event, and per pane that dies, keyed off `pane_id`:

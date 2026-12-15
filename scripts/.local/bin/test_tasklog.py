@@ -492,21 +492,22 @@ class Brief(Case):
                      "- `chart-math > pointGrid` — load-sensitive"]:
             self.assertIn(want, out)
 
-    def test_brief_keeps_the_last_10_events_of_its_code_oldest_first(self):
+    def test_brief_keeps_the_last_25_events_of_its_code_oldest_first(self):
         self.seed()
-        for i in range(1, 13):
-            self.ok("event", "platform-overview", "P7", "note", f"e{i:02d}")
-        self.ok("event", "platform-overview", "P8", "note", "other code")
+        for i in range(1, 28):
+            self.ok("event", "platform-overview", "P7", "review", f"e{i:02d}")
+        self.ok("event", "platform-overview", "P8", "review", "other code")
         out = self.ok("brief", "platform-overview", "P7")
-        self.assertEqual(re.findall(r"note: (e\d+)", out), [f"e{i:02d}" for i in range(3, 13)])
-        section = out.split("## Last 10 events")[1].split("## Known flakes")[0]
-        self.assertEqual(len(re.findall(r"(?m)^- ", section)), 10)
+        self.assertEqual(re.findall(r"review: (e\d+)", out), [f"e{i:02d}" for i in range(3, 28)])
+        section = out.split("## Last 25 events")[1].split("## Known flakes")[0]
+        self.assertEqual(len(re.findall(r"(?m)^- ", section)), 25)
 
     def test_brief_of_a_bare_plan_says_what_is_missing(self):
         self.plan("bare")
         out = self.ok("brief", "bare", "B1")
         self.assertTrue(out.startswith(f"# bare B1\n\nPlan: {self.repos['core']}/PLAN.md\nRef: none recorded\n"), out)
-        for want in ["No row yet.", "## Brief\n\nNone recorded.", "## Decisions\n\nNone recorded.", "## Last 10 events\n\nNone recorded.",
+        for want in ["No row yet.", "## Brief\n\nNone recorded.", "## Your calls\n\nNone recorded.", "## Notes\n\nNone recorded.",
+                     "## Decisions\n\nNone recorded.", "## Last 25 events\n\nNone recorded.",
                      "## Known flakes\n\nNone recorded."]:
             self.assertIn(want, out)
 
@@ -519,8 +520,45 @@ class Brief(Case):
         out = self.ok("brief", "platform-overview", "P5")
         self.assertIn("## Brief\n\nGoal: glance row\n\nTrap: `a.js:12`\n\n## Progress", out)
         self.assertNotIn("old brief", out)
-        self.assertNotIn("brief:", out.split("## Last 10 events")[1])
+        self.assertNotIn("brief:", out.split("## Last 25 events")[1])
         self.assertIn("## Brief\n\nNone recorded.", self.ok("brief", "platform-overview", "P6"))
+
+    def test_brief_prints_every_call_and_note_of_the_row_whole_and_outside_the_events(self):
+        self.seed()
+        self.ok("event", "platform-overview", "P5", "call", "-", stdin="took: the API reference's shape - dev unreachable\n")
+        for i in range(12):
+            self.ok("event", "platform-overview", "P5", "note", f"n{i:02d}")
+        self.ok("event", "platform-overview", "P5", "call", "-", stdin="disputed: a.js:12 - race - unique index\n")
+        self.ok("event", "platform-overview", "P6", "call", "took: another row's")
+        for i in range(11):
+            self.ok("event", "platform-overview", "P5", "review", f"round {i}")
+        out = self.ok("brief", "platform-overview", "P5")
+        self.assertIn("## Your calls\n\n- took: the API reference's shape - dev unreachable\n"
+                      "- disputed: a.js:12 - race - unique index\n\n## Notes\n\n", out)
+        self.assertEqual(re.findall(rf"(?m)^- {TODAY} (n\d+)$", out.split("## Notes")[1].split("## Decisions")[0]),
+                         [f"n{i:02d}" for i in range(12)])
+        last = out.split("## Last 25 events")[1]
+        self.assertEqual(re.findall(r" (\w+): ", last.split("## Known flakes")[0]), ["review"] * 11)
+
+    def test_brief_leaves_state_events_out_of_the_last_events(self):
+        self.seed()
+        self.ok("event", "platform-overview", "P5", "blocked", "which color?")
+        last = self.ok("brief", "platform-overview", "P5").split("## Last 25 events")[1].split("## Known flakes")[0]
+        self.assertEqual(re.findall(r"(?m)^- \S+ (\w+)", last), ["blocked"])
+
+    def test_a_progress_event_needs_its_four_labels_and_brief_prints_the_latest(self):
+        self.seed()
+        err = self.fails(1, "event", "platform-overview", "P5", "progress", "-",
+                         stdin="done: the mirror\nnext: round 3\nthe context is in the previous progress event\n")
+        self.assertIn("missing stopped at: open:", err)
+        self.assertEqual(self.sql("SELECT count(*) FROM events WHERE kind = 'progress'"), 0)
+        self.fails(1, "event", "platform-overview", "P5", "progress")
+        for step in ("round 3", "round 4"):
+            self.ok("event", "platform-overview", "P5", "progress", "-",
+                    stdin=f"done: the mirror\nnext: {step}\nstopped at: a.js:12\nopen: none\n")
+        out = self.ok("brief", "platform-overview", "P5")
+        self.assertIn(f"\n\ndone: the mirror\nnext: round 4\nstopped at: a.js:12\nopen: none\n\n## Your calls", out)
+        self.assertNotIn("round 3", out)
 
     def test_a_row_without_a_brief_or_ref_is_refused(self):
         self.plan("bare")

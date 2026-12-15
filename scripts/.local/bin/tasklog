@@ -16,7 +16,7 @@
 #                                --model opus|fable --effort high|xhigh]
 #   event <plan> <code> <kind> [text|-]
 #         kinds: brief progress handoff report newchat note scope seed blocked review proof
-#                finding checkpoint
+#                finding checkpoint call
 #   decide <plan> <text|-> [--by who --quote Q]
 #   show [plan] [--all] [--json] [--path] [--subject]
 #   log <plan> [code] [--since date]
@@ -38,10 +38,18 @@
 # These refusals exit 1, never 2, which callers read as "no log owns this
 # repo" and skip.
 #
-# An event of kind progress is a handoff's state of play: what is done, what
-# is next, where it stopped, what is open. brief prints the latest whole, as
-# it prints the brief. Kinds outside the list are refused, so text passed
+# An event of kind progress is a handoff's state of play, four labelled
+# lines: done:, next:, stopped at: and open:. One missing a label is refused.
+# brief prints only the latest, whole, as it prints the brief, so each stands
+# without the one before. Kinds outside the list are refused, so text passed
 # where the kind goes fails instead of becoming a kind.
+#
+# An event of kind call is a decision a session made for the human: took:,
+# pinned:, disputed: and the rest of /ftl's Your calls lines. One of kind
+# note is an answer the human gave or a fact that cost an attempt to learn.
+# brief prints every call and note of the row whole, oldest first, under
+# their own headings. Its last events leave those out, and state events too:
+# the row already says its state.
 #
 # --est, --owns and --deps are what /fan batches on: the size (S <=100 lines,
 # M 100-300, L 300+), the write scope as space-separated globs, and the codes
@@ -126,7 +134,7 @@ DEFAULT_LOG = "tasks"
 LOG_NAME = re.compile(r"[a-z][a-z0-9]*")
 STATES = ["planned", "building", "review", "draft", "ready", "merged", "dropped", "blocked"]
 CLOSED_SQL = "'merged','dropped'"
-BRIEF_EVENTS = 10
+BRIEF_EVENTS = 25
 ESTS = ["S", "M", "L"]
 MODELS = ["opus", "fable"]
 EFFORTS = ["high", "xhigh"]
@@ -135,9 +143,10 @@ FAN_FIELDS = ("est", "owns")
 OPEN_STATES = [s for s in STATES if s not in ("merged", "dropped")]
 # Kept in step with the header's kinds line, which help prints.
 KINDS = ["brief", "progress", "handoff", "report", "newchat", "note", "scope", "seed", "blocked", "review",
-         "proof", "finding", "checkpoint"]
+         "proof", "finding", "checkpoint", "call"]
 PLAN_FILTERS = {"open": "open > 0", "all": "1", "done": "open = 0"}
-WHOLE_KINDS = ("model", "brief", "progress")
+WHOLE_KINDS = ("model", "brief", "progress", "call", "note")
+PROGRESS_LABELS = ("done:", "next:", "stopped at:", "open:")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
 BUSY_TIMEOUT_S = 5
@@ -823,8 +832,13 @@ def cmd_event(db, ctx, argv):
     if kind not in KINDS:
         raise Usage(f"kind must be one of {' '.join(KINDS)}; text goes after it, or on stdin as -")
     plan = plan_row(db, ctx["repo"], slug)
+    text = None if text is None else text_arg(text)
+    missing = [label for label in PROGRESS_LABELS if not re.search(f"(?m)^{label}", text or "")]
+    if kind == "progress" and missing:
+        raise Usage(f"progress is four labelled lines, {' '.join(PROGRESS_LABELS)}; missing {' '.join(missing)}. "
+                    "A decision made for the human is a call event; an answer or a fact learned is a note event")
     db.execute("INSERT INTO events (ts, plan, code, kind, text, session) VALUES (?, ?, ?, ?, ?, ?)",
-               (now(), plan["id"], code, kind, None if text is None else text_arg(text), ctx["session"]))
+               (now(), plan["id"], code, kind, text, ctx["session"]))
     return ""
 
 
@@ -941,9 +955,9 @@ def cmd_brief(db, ctx, argv):
 
     task, progress = latest("brief"), latest("progress")
     events = db.execute(f"SELECT ts, kind, text FROM events WHERE plan = ? AND code = ? "
-                        f"AND kind NOT IN ({','.join('?' * len(WHOLE_KINDS))}) "
+                        f"AND kind NOT IN ({','.join('?' * (len(WHOLE_KINDS) + 1))}) "
                         f"ORDER BY ts DESC, id DESC LIMIT ?",
-                        (plan["id"], code, *WHOLE_KINDS, BRIEF_EVENTS)).fetchall()[::-1]
+                        (plan["id"], code, *WHOLE_KINDS, "state", BRIEF_EVENTS)).fetchall()[::-1]
     flakes = db.execute("SELECT test_id, note FROM flakes WHERE repo = ? ORDER BY test_id", (ctx["repo"],)).fetchall()
     out = [f"# {plan['slug']} {code}{' — ' + plan['title'] if plan['title'] else ''}", ""]
     ref = pr and pr["ref"]
@@ -965,6 +979,11 @@ def cmd_brief(db, ctx, argv):
     out += ["", "## Brief", "", task["text"] if task and task["text"] else "None recorded."]
     out += ["", "## Progress", ""]
     out.append(f"{progress['ts'][:16]}\n\n{progress['text']}" if progress and progress["text"] else "None recorded.")
+    for kind, title in (("call", "Your calls"), ("note", "Notes")):
+        kept = db.execute("SELECT ts, text FROM events WHERE plan = ? AND code = ? AND kind = ? AND text IS NOT NULL "
+                          "ORDER BY ts, id", (plan["id"], code, kind)).fetchall()
+        out += ["", f"## {title}", ""]
+        out += [f"- {e['ts'][:10] + ' ' if kind == 'note' else ''}{e['text']}" for e in kept] or ["None recorded."]
     out += ["", "## Decisions", ""]
     if not decisions:
         out.append("None recorded.")
