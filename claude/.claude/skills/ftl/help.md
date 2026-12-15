@@ -19,7 +19,9 @@
                    heading, read the sections the task touches, list
                    past review findings, edge cases and invariants,
                    read the plan the task or a memory names, measure
-                   the lead's conventions, print state
+                   the lead's conventions, print state, then set
+                   how the leads and a senior team would solve
+                   it against the task in a table and pick
   /ftl            pre-handoff checklist on the staged diff (falls back to
                    the working tree), commit, then push and gh pr create
                    for the human

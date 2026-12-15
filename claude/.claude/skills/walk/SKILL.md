@@ -1,6 +1,6 @@
 ---
 name: walk
-description: Walk through a branch's diff one step per turn in plain English for a competent junior dev, checking every change against its intent from tasklog, the PR, commits and review findings. Flags security, data integrity, reliability and maintainability risks (low, med, high) and optimization chances, waits for your OK after every step, and takes questions. Read-only. e.g. /walk, /walk <branch>, /walk <PR#>, /walk --base <ref>.
+description: Walk through a branch's diff one step per turn in plain English for a competent junior dev, checking every change against its intent from tasklog, the PR, commits and review findings. Opens with how the repo's leads and a senior team would solve the task, set against the branch in a table. Flags security, data integrity, reliability and maintainability risks (low, med, high) and optimization chances, waits for your OK after every step, and takes questions. Read-only. e.g. /walk, /walk <branch>, /walk <PR#>, /walk --base <ref>.
 ---
 
 ## Help
@@ -13,7 +13,9 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
   One step per turn, at most a screen, then it waits. Each step says what
   the change does and why, from the tasklog row, PR, commits and review
   findings, and flags what could be better. A change no source explains
-  stops the walk until you settle it.
+  stops the walk until you settle it. It opens with how the repo's leads
+  and a senior team would solve the task, set against the branch in a
+  table.
 
   /walk                 this checkout's branch against origin/HEAD
   /walk <branch>        that branch
@@ -34,17 +36,18 @@ Read-only: no edits, commits or GitHub writes. The only writes are tasklog `deci
 
 Before step 0, without printing it:
 
-1. **Diff.** No argument → the session's working directory: checkout `git rev-parse --show-toplevel`, branch `git branch --show-current`. On the default branch (`git rev-parse --abbrev-ref origin/HEAD` names it) or a detached HEAD, list the branches from `git worktree list` and ask which to walk. A branch → its checkout from `git worktree list`, else diff by ref. A PR number → `gh pr view N --json headRefName,baseRefName,title,body,url,closingIssuesReferences` and `gh pr diff N`. Base: `--base`, else the PR's base, else `origin/HEAD`. Read `git diff --stat <base>...<head>` and `git diff <base>...<head>`.
+1. **Diff.** No argument → the session's working directory: checkout `git rev-parse --show-toplevel`, branch `git branch --show-current`. On the default branch (`git rev-parse --abbrev-ref origin/HEAD` names it) or a detached HEAD, list the branches from `git worktree list` and ask which to walk. A branch → its checkout from `git worktree list`, else diff by ref. A PR number → `gh pr view N --json headRefName,baseRefName,title,body,url,closingIssuesReferences`. Base: `--base`, else the PR's base, else `origin/HEAD`. Read `git diff --stat <base>...<head>` (`gh pr diff N --name-only`); the diff's body waits for step 3.
 2. **Intent**, most authoritative first:
    - tasklog: the row whose `branch` is the target in `tasklog show --all --json`, then `tasklog brief <plan> <code>`: plan section, brief, decisions, progress, `finding`, `review`, `proof` and `handoff` events. Exit 2 means no log owns the repo; go on without it.
    - The PR title and body, its linked issue (`gh issue view N`), and the commits: `git log --format='%h %s%n%b' <base>..<head>`.
    - Review findings: runs on this branch in `claude-review-stats --json --repo <checkout>`.
    - The surrounding code: callers, the tests, the rules file.
-3. **Steps.** Group hunks by concern in dependency order: data and schema, then logic, then callers, then UI, each with the tests that prove it. A step prints at most about 35 lines; a large hunk splits across steps.
+3. **Panel.** Read `${CLAUDE_SKILL_DIR}/../shared/panel.md` and write its voices from the issue, the plan section, the brief and the base's code at the paths the stat lists (`git show <base>:<path>`), never from the handoff, the commits or the PR body, which describe the implementation. Then read `git diff <base>...<head>` (`gh pr diff N`) and fill the table, its middle column `Branch state`, and the `Best:` line.
+4. **Steps.** Group hunks by concern in dependency order: data and schema, then logic, then callers, then UI, each with the tests that prove it. A step prints at most about 35 lines; a large hunk splits across steps.
 
 ## Step 0 - Orient
 
-Print the `Your calls` lines of the row's latest `handoff` event first, when it has any. Then print the intent in two or three lines, citing where each part comes from; the step list (number, title, files); and any mismatch already visible: a change no source names, or a stated goal with no change. End the turn with the prompt line.
+Print the `Your calls` lines of the row's latest `handoff` event first, when it has any. Then print the intent in two or three lines, citing where each part comes from; the panel's voices, table and `Best:` line; the step list (number, title, files); and any mismatch already visible: a change no source names, or a stated goal with no change. End the turn with the prompt line.
 
 ## Each step
 
@@ -71,4 +74,4 @@ ok · ? <question> · back · skip · stop
 
 ## Wrap-up
 
-After the last step: every flag sorted by risk, then category, one line each with its step and `file:line`; then each unsettled "doesn't add up" and each skipped step. With a tasklog row, ask once whether to log the flags as `finding` events, one per flag: `tasklog event <plan> <code> finding -`.
+After the last step: every flag sorted by risk, then category, one line each with its step and `file:line`; then each open gap of Step 0's table, each unsettled "doesn't add up" and each skipped step. With a tasklog row, ask once whether to log the flags and the open gaps as `finding` events, one each: `tasklog event <plan> <code> finding -`.

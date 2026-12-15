@@ -36,19 +36,20 @@ Plan mode keeps the session read-only until the user approves, and `tasklog plan
 
 ## 1. Spec
 
-Read the rules file (`AGENTS.md`, `CLAUDE.md`), the code the prompt names, and `tasklog show --json`: in-flight rows whose `owns` could overlap this work. Rewrite the prompt as a spec of at most one screen:
+Read the rules file (`AGENTS.md`, `CLAUDE.md`), the code the prompt names, and `tasklog show --json`: in-flight rows whose `owns` could overlap this work. Rewrite the prompt as a spec of at most one screen, its Approach table aside:
 
 - **Goal** and **Why**, one line each
 - **In scope** and **Out of scope**
 - **Constraints**: the repo rules and behavior that must not change
 - **Done when**: observable outcomes
+- **Approach**: the approach panel (`${CLAUDE_SKILL_DIR}/../shared/panel.md`), its table's middle column `Prompt as asked`: the voices, the table and the `Best:` line. A disagreement between voices is an Open question with the pick as its recommended answer.
 - **Open questions**, each with your recommended answer and its reason. Work that adds or changes a route, a stored record or a vendor call also asks each question that applies under Invariants in `/ftl` Orient 2a (`${CLAUDE_SKILL_DIR}/../ftl/SKILL.md`): who may write, what text a customer sees, what a retry does after a lost reply.
 
-Print it and end the turn. Loop until no question is open and the user says the spec is right. Each answer becomes a `## Decisions` bullet, stated as settled.
+Print it and end the turn. Loop until no question is open and the user says the spec is right. Each answer becomes a `## Decisions` bullet, stated as settled; so does the approach, with the road not taken in one clause.
 
 ## 2. Plan
 
-Read what the rows will touch; grep-verify every `file:line`. Split as `/fan` Plan step 2 does: seams, disjoint `owns`, a file every row touches stays in every `owns`. A question that comes up here goes to the user the same way.
+Read what the rows will touch; grep-verify every `file:line`. Split as `/fan` Plan step 2 does: seams, disjoint `owns`, a file every row touches stays in every `owns`. A row's `owns` covers every path the settled approach writes: the layer where the defect lives, the doc that states the behavior, the tests. A question that comes up here goes to the user the same way.
 
 ## 3. Write the plan file
 

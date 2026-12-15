@@ -152,11 +152,19 @@ These win over the lead's habits.
 - A runbook is unverified until you have run it. Run a procedure against dev before extending it, and frame the change as "run against dev on <date>, here is what changed".
 - Work lands as a PR. An issue writeup gets absorbed into the lead's commits; a PR gets reviewed and stays attributable.
 
+## 6. Approach
+
+A task that changes behavior runs the approach panel (`${CLAUDE_SKILL_DIR}/../shared/panel.md`) before its first edit; any other prints `approach: skipped - <why>`. The table's middle column is `Brief` under `--row` and `Task as asked` otherwise. Print the voices, the table and the `Best:` line, then:
+
+- No row, or a row whose brief takes `Best`: build `Best`.
+- A row whose brief differs: the brief is settled. A High gap stops as § 2b Row's stops do, the table as the question; any other is built the brief's way.
+- Each suggestion left unbuilt is a `Your calls` line, `approach: <voices> would <what> - not taken: <why>`.
+
 # Task to PR - `/ftl <task> --ship`
 
 For a task that needs no steer. One command from task to a PR whose CI is green.
 
-1. Orient steps 0, 1, 2, 2a, 2b, 3 and 5 for the task. Skip step 4: Ship fetches and integrates, so nothing is printed for the human and nothing waits. Step 0's restore and clean line waits for Ship step 5, which prints it.
+1. Orient steps 0, 1, 2, 2a, 2b, 3, 5 and 6 for the task. Skip step 4: Ship fetches and integrates, so nothing is printed for the human and nothing waits. Step 0's restore and clean line waits for Ship step 5, which prints it.
 2. Build the task in `worktree` against Orient step 2a's traps. When the task leaves a decision open - scope it does not settle, an amount under the Visual work rules (variants or a slider page), a choice between two behaviors - take the recommendation when you hold one, as Orient step 5 says; otherwise stop with one question or the variants. After the answer, carry on from here; no second command.
 3. Ship from step 2.
 

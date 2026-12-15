@@ -87,6 +87,7 @@ Run it in the background and wait for it; a review takes minutes and a foregroun
 
   Then fix each finding that is not disputed in `"$worktree"`, most severe first, as a class, not an instance - most later-round findings land in a file an earlier round flagged:
   - Grep `git -C "$worktree" diff origin/<default>...HEAD`, the diff the reviewer reads, for the same pattern and fix every occurrence, not only the line cited.
+  - A finding with more than one layer to fix it in - the caller or the source, the view or the route - is fixed in the layer Orient step 6's `Best:` names, and at the source when it names none.
   - Add the test that fails without the fix, if the repo has tests; for a confirmed finding, that is its proof test. A doc or prose finding needs none.
   - A finding that is wrong gets no code change. Log it at once as a `call` event, `disputed: path:line - defect - reason`, or keep it in the session when the task has no tasklog row, for the PR body's `Disputed findings` section: the human sees every finding the author dismissed.
 
