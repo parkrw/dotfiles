@@ -21,7 +21,7 @@ repokey=$(printf '%s' "$(git -C "$R" rev-parse --show-toplevel)" | shasum -a 256
 trap 'rm -rf "$T" "/tmp/claude-review-branch-$repokey.log"' EXIT
 state="$HOME/.claude/hooks/state"
 
-# FAKE_VERDICT is the review's last line. FAKE_STARTED is touched once the
+# FAKE_VERDICT is the review's last line, FAKE_FINDINGS its Findings body. FAKE_STARTED is touched once the
 # review is partway out; FAKE_HOLD holds the rest back until that file exists.
 # FAKE_PAD sizes the first assistant line, so a review that overlaps another
 # can be made longer than it: equal lengths would overwrite byte for byte and
@@ -33,13 +33,13 @@ echo '{"type":"system","subtype":"init","model":"fake"}'
 jq -nc --arg t "$(head -c "${FAKE_PAD:-10}" /dev/zero | tr '\0' a)" '{type:"assistant",message:{content:[{type:"text",text:$t}]}}'
 [[ -n "${FAKE_STARTED:-}" ]] && touch "$FAKE_STARTED"
 [[ -n "${FAKE_HOLD:-}" ]] && until [[ -e "$FAKE_HOLD" ]]; do sleep 0.05; done
-jq -nc --arg r "$(printf '## Findings\nnone\n\nVERDICT: %s' "$FAKE_VERDICT")" '{type:"result",result:$r}'
+jq -nc --arg r "$(printf '## Findings\n%s\n\nVERDICT: %s' "${FAKE_FINDINGS:-none}" "$FAKE_VERDICT")" '{type:"result",result:$r}'
 EOF
 cat > "$T/bin/codex" <<'EOF'
 #!/usr/bin/env bash
 while [[ $# -gt 0 ]]; do [[ "$1" == -o ]] && { out="$2"; shift; }; shift; done
 echo '{"type":"thread.started","thread_id":"fake"}'
-printf '## Findings\nnone\n\nVERDICT: %s\n' "$FAKE_VERDICT" > "$out"
+printf '## Findings\n%s\n\nVERDICT: %s\n' "${FAKE_FINDINGS:-none}" "$FAKE_VERDICT" > "$out"
 [[ -n "${FAKE_STARTED:-}" ]] && touch "$FAKE_STARTED"
 [[ -n "${FAKE_HOLD:-}" ]] && until [[ -e "$FAKE_HOLD" ]]; do sleep 0.05; done
 echo '{"type":"turn.completed","usage":{}}'
@@ -62,6 +62,14 @@ reset() { rm -rf "$state" "$T"/started "$T"/released; }
 reset
 FAKE_VERDICT=PASS review claude lone; check "a lone PASS review exits 0" $? 0
 check "a lone PASS review writes the sentinel" "$(sentinel_present)" yes
+
+for engine in claude codex; do
+  reset
+  FAKE_VERDICT=PASS FAKE_FINDINGS='a.txt:1 — minor — wrong' review "$engine" listed
+  check "$engine: a PASS that lists a finding exits 2" $? 2
+  check "$engine: a PASS that lists a finding writes no sentinel" "$(sentinel_present)" no
+  check "$engine: the ledger records it as FAIL" "$(jq -r .verdict "$HOME"/.claude/review-ledger/runs/*.json | tail -1)" FAIL
+done
 
 # The second review starts while the first is still streaming and finishes
 # before it; the first must still read its own stream and its own verdict.

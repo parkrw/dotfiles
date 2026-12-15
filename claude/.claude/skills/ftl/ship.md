@@ -78,7 +78,7 @@ Every round, and every review Ship runs after a CI fix, uses exactly this comman
 
 Run it in the background and wait for it; a review takes minutes and a foreground timeout would kill it mid-run. It prints the report, then a `review-branch: PASS` or `FAIL` line naming the report file.
 
-- `VERDICT: PASS`: `## Findings` is `none` and the loop is done; the approval the push needs is keyed to this diff's hash. `## Adjacent smells` never counts: it is advisory, outside the diff, and not this PR's to fix.
+- `review-branch: PASS`: `## Findings` is `none` and the loop is done - a `VERDICT: PASS` that lists any finding, minors included, is a FAIL and gets fixed like one; the approval the push needs is keyed to this diff's hash. `## Adjacent smells` never counts: it is advisory, outside the diff, and not this PR's to fix.
 - `already approved`: this exact diff passed earlier. Read the report file (`~/.claude/hooks/state/review-branch-<key>.md`); its `diff sha256` matches the one printed: treat it as this round's `VERDICT: PASS`.
 - Anything else: print `round N: <count> findings`. The reviewer writes a runtime finding's test but never runs it, so run it before fixing anything. For each `Proof: runtime` finding, paste its test into the test file its neighbors use and run that file at HEAD. Adapt only the harness - imports, fixtures, render helpers - never the input or the expected value. Print `proof <path:line>: confirmed|disputed|unrun`:
   - The assertion on the proof's expected value fails: confirmed. Keep the test; it is the finding's regression test.

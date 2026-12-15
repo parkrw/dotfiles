@@ -482,6 +482,13 @@ record_run() {
 echo "$out"
 echo
 verdict=$(echo "$out" | grep -E '^VERDICT: (PASS|FAIL)[[:space:]]*$' | tail -1 || true)
+# The prompt makes any finding a FAIL, but the reviewer still writes PASS over
+# listed minors; PASS counts only when Findings is exactly "none".
+if [[ "$verdict" == "VERDICT: PASS" ]] &&
+   [[ "$(echo "$out" | awk '/^## Findings/{f=1;next} /^(## |VERDICT:)/{f=0} f && NF' | tr -d '[:space:]')" != none ]]; then
+  echo "review-branch: VERDICT: PASS with findings listed — counted as FAIL" >&2
+  verdict="VERDICT: FAIL"
+fi
 record_run || echo "review-branch: ledger not written — the review and its verdict stand" >&2
 failcount="$state/review-branch-fails-$repokey"
 if [[ "$verdict" == "VERDICT: PASS" ]]; then
