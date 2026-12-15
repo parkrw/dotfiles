@@ -42,7 +42,7 @@ Before step 0, without printing it:
    - The PR title and body, its linked issue (`gh issue view N`), and the commits: `git log --format='%h %s%n%b' <base>..<head>`.
    - Review findings: runs on this branch in `claude-review-stats --json --repo <checkout>`.
    - The surrounding code: callers, the tests, the rules file.
-3. **Panel.** Read `${CLAUDE_SKILL_DIR}/../shared/panel.md`. One subagent writes its voices, so no voice has seen the diff. Print `panel: 1 subagent on <model>, writes the voices without the diff`, then spawn it: `model` this session's own, which the user has approved for this spawn, `description: "walk panel"`, no `subagent_type`. Its prompt carries only:
+3. **Panel.** Read `${CLAUDE_SKILL_DIR}/../shared/panel.md`. One subagent writes its voices, so no voice has seen the diff. Print `panel: 1 subagent on <model>, writes the voices without the diff`, then spawn it: `model: "opus"`, which the user has approved for this spawn, `description: "walk panel"`, no `subagent_type`. Its prompt carries only:
    - the path of `panel.md`, to read;
    - the issue, the plan section, the row brief and the plan's decisions, verbatim - never the handoff, the calls, the commits or the PR body, which describe the implementation;
    - the checkout, `<base>` and the paths the stat lists;
