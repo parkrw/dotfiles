@@ -32,10 +32,8 @@
 # a review must not weaken because a config was retuned for other work. Not
 # gpt-5.5-codex: a ChatGPT-account login is refused that model outright.
 # --model <name> or CODEX_REVIEW_MODEL overrides.
-# Reviewer effort: one level above the author's (low→medium→high→xhigh),
-# capped at xhigh — never max. --bump doubles the step (+2 instead of +1), and
-# --effort <level> sets it outright; max is refused either way. Both CLIs take
-# the same ladder, so the level crosses engines unchanged.
+# Reviewer effort: xhigh unless --effort <level> sets it; max is refused. Both
+# CLIs take the same ladder, so the level crosses engines unchanged.
 #
 # A second engine is worth the branching because the two fail differently: a
 # reviewer sharing the author's model and training shares its blind spots, and
@@ -43,16 +41,6 @@
 set -euo pipefail
 
 # ---- pure helpers (unit-tested via REVIEW_BRANCH_LIB_ONLY) ----
-auto_effort() {  # author effort -> one level above, capped at xhigh ("" if unknown)
-  case "$1" in
-    low)    echo medium ;;
-    medium) echo high ;;
-    high)   echo xhigh ;;
-    xhigh)  echo xhigh ;;
-    max)    echo xhigh ;;
-    *)      echo "" ;;
-  esac
-}
 # branch_diff <worktree> <base> <tip> — the exact diff pre-push hashes. Both
 # sides MUST build the string byte-for-byte identically or no sentinel is ever
 # found and every push blocks, so this is the single definition and the hook
@@ -81,7 +69,6 @@ main() {
 repo=""
 cli_model=""   # --model <m>: explicit reviewer model (highest precedence)
 cli_base=""    # --base <ref>: override the resolved default branch
-bump=""        # --bump: double the effort step (+2 instead of +1)
 cli_effort=""  # --effort <level>: explicit reviewer effort (highest precedence)
 dry_run=""     # --dry-run: print base/tip/hash/sentinel and stop
 engine="${CLAUDE_REVIEW_ENGINE:-claude}"  # --engine: which CLI reviews
@@ -95,7 +82,6 @@ while [[ $# -gt 0 ]]; do
     --base=*)  cli_base="${1#--base=}"; shift ;;
     --effort)  cli_effort="${2:?--effort needs a value}"; shift 2 ;;
     --effort=*) cli_effort="${1#--effort=}"; shift ;;
-    --bump)    bump=1; shift ;;
     --dry-run) dry_run=1; shift ;;
     --)        shift; break ;;
     -*)        echo "review-branch: unknown flag $1" >&2; exit 1 ;;
@@ -103,7 +89,7 @@ while [[ $# -gt 0 ]]; do
                repo="$1"; shift ;;
   esac
 done
-[[ -n "$repo" ]] || { echo "usage: review-branch.sh <checkout-path> [--engine claude|codex] [--base <ref>] [--model <model>] [--effort low|medium|high|xhigh] [--bump] [--dry-run]" >&2; exit 1; }
+[[ -n "$repo" ]] || { echo "usage: review-branch.sh <checkout-path> [--engine claude|codex] [--base <ref>] [--model <model>] [--effort low|medium|high|xhigh] [--dry-run]" >&2; exit 1; }
 
 case "$engine" in
   claude|codex) ;;
@@ -318,16 +304,9 @@ else
   review_model=opus
 fi
 
-base_effort="${caller_effort:-medium}"
-if [[ -n "$cli_effort" ]]; then
-  review_effort="$cli_effort"
-elif [[ -n "$bump" ]]; then
-  review_effort=$(auto_effort "$(auto_effort "$base_effort")")
-else
-  review_effort=$(auto_effort "$base_effort")
-fi
+review_effort="${cli_effort:-xhigh}"
 
-echo "review-branch: author='${caller_model:-?}' effort='${caller_effort:-? (defaulting to medium)}' engine='$engine' reviewer='${review_model:-<codex config default>}' review_effort='$review_effort' base=$base ${branch_lines}L docs_only=$docs_only" >&2
+echo "review-branch: author='${caller_model:-?}' effort='${caller_effort:-?}' engine='$engine' reviewer='${review_model:-<codex config default>}' review_effort='$review_effort' base=$base ${branch_lines}L docs_only=$docs_only" >&2
 
 # fable falls back to opus when unavailable rather than erroring out (which
 # under set -e would kill the review and block the push).

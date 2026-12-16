@@ -74,7 +74,7 @@ Then Check step 2's commands, its related tests among them with no `NEW RED`, ha
 claude-review -C "$worktree" --yes --engine claude --model opus --effort xhigh
 ```
 
-Every round, and every review Ship runs after a CI fix, uses exactly this command: opus at xhigh, never another model or effort, never `--bump`, never codex.
+Every round, and every review Ship runs after a CI fix, uses exactly this command: opus at xhigh, never another model or effort, never codex.
 
 Run it in the background and wait for it; a review takes minutes and a foreground timeout would kill it mid-run. It prints the report, then a `review-branch: PASS` or `FAIL` line naming the report file.
 

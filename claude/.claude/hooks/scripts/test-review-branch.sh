@@ -63,6 +63,10 @@ reset
 FAKE_VERDICT=PASS review claude lone; check "a lone PASS review exits 0" $? 0
 check "a lone PASS review writes the sentinel" "$(sentinel_present)" yes
 
+reset
+FAKE_VERDICT=PASS "$RB" "$R" --base main --engine claude >"$T/default.log" 2>&1
+check "a review given no --effort runs at xhigh" "$(jq -r .effort "$HOME"/.claude/review-ledger/runs/*.json | tail -1)" xhigh
+
 for engine in claude codex; do
   reset
   FAKE_VERDICT=PASS FAKE_FINDINGS='a.txt:1 — minor — wrong' review "$engine" listed

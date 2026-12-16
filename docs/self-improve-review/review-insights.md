@@ -33,7 +33,7 @@ A finding's outcome is judged against the next review of the same branch:
 | `open` | the branch's last review failed with it | a stalled branch |
 | `shipped` | the last review passed with it still listed | an accepted minor |
 
-A **late find** is a finding no earlier review of the branch raised. One that appears with nothing changed was missed earlier, which is a coverage gap in the reviewer. Try `claude-review --bump` or `--engine codex`.
+A **late find** is a finding no earlier review of the branch raised. One that appears with nothing changed was missed earlier, which is a coverage gap in the reviewer. Try `claude-review --engine codex`.
 
 **Flaky** counts unchanged diffs that were reviewed twice and got different verdicts.
 
