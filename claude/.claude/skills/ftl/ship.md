@@ -71,10 +71,10 @@ When `risk-paths -C "$worktree"` prints a `slow read:` line, a second Sonnet sub
 Then Check step 2's commands, its related tests among them with no `NEW RED`, have passed on HEAD, and so have the tests step 3a or step 6 chose. Round 1 of at most 10:
 
 ```
-claude-review -C "$worktree" --yes --engine claude --model opus --effort high
+claude-review -C "$worktree" --yes --engine claude --model opus --effort xhigh
 ```
 
-Every round, and every review Ship runs after a CI fix, uses exactly this command: opus at high, never another model or effort, never `--bump`, never codex.
+Every round, and every review Ship runs after a CI fix, uses exactly this command: opus at xhigh, never another model or effort, never `--bump`, never codex.
 
 Run it in the background and wait for it; a review takes minutes and a foreground timeout would kill it mid-run. It prints the report, then a `review-branch: PASS` or `FAIL` line naming the report file.
 

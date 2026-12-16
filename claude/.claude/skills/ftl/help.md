@@ -33,7 +33,7 @@
                    the diff (past findings, edge cases, invariants)
                    beside a separate ponytail-review subagent whose
                    report is saved for grading, then
-                   claude-review (opus, high)
+                   claude-review (opus, xhigh)
                    in a loop - run each runtime proof's test,
                    fix each finding it does not refute as a class,
                    rerun the checks and the fix's related tests,
