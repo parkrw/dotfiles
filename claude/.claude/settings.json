@@ -332,5 +332,6 @@
       "Context hand-off: when the ctx-handoff Stop hook asks for it, running /newchat --spawn --replace, including its tmux kill-pane of this session's own pane after the successor pane is confirmed alive"
     ]
   },
-  "voiceEnabled": true
+  "voiceEnabled": true,
+  "theme": "auto"
 }
