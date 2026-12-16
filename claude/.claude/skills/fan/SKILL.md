@@ -29,6 +29,8 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
   /fan --adjust        reconcile landed PRs, prune worktrees, replan; adopts a
                        dead head's lane when this session has none
   /fan --help          show this help
+  --walk               with any form above: workers ship with /ftl's
+                       --walk gate; kept on the lane's plan.md
 
   See also:
     /ftl           work a repo you don't own with the human running git and gh
@@ -86,6 +88,7 @@ Two heads on one repo share nothing in `$LANES`: neither renames the other's mar
 install: <cmd>  test: <cmd>  lint/build: <cmd>  merge style: squash|merge|rebase
 tasklog: <plan>
 issues: no|yes
+walk: no|yes
 
 | code | issue | slug | pane |
 |---|---|---|---|
@@ -94,6 +97,8 @@ issues: no|yes
 ## Log
 - 2026-09-12 seeded from "<goal>"
 ```
+
+`--walk` in the arguments, beside any form, is read off first and writes `walk: yes` on Refs' line, which a missing line reads as `no`. With `walk: yes`, every `/ftl` line the head sends a worker - the start, a rework, a re-ship - ends in ` --walk`.
 
 The task table lives in `tasklog`; `plan.md` holds only what tasklog has no column for. Read it with `tasklog show $PLAN --all --json`, and write every change to a row with `tasklog state $PLAN <code> <state> [flags]`, so a dead head, another lane, `/ftl` and `/newchat` all see the same rows. `code` is the row's code: `T1`, `T2`, … in a plan fan made (the issue number instead when `issues: yes`), the plan's own code (`L4`, `P5`) in one it adopted. `NN` below is that code. `est` is `--est S|M|L` (`~S` ≤100 lines, `~M` 100-300, `~L` 300+); `owns`, the write scope, is `--owns '<globs>'`: the globs the worker may touch, and a file outside them is a rework trigger even when the code is right; `deps` is `--deps '<codes>'`; globs and codes are space-separated; `ref` is `--ref '<heading>'`, text matching exactly one heading of the plan file, the row's section there. Write a row's sizing the moment it is sized: `tasklog state $PLAN <code> planned --ref '<heading>' --est S --owns '<globs>' [--deps '<codes>'] [--issue N] [--effort xhigh]`, `--issue` only when `issues: yes`, `--effort xhigh` only for a row § Model tiers names, the row's current state in place of `planned` once it has one. `tasklog state` refuses (exit 1) to create a row, or move one to an open state, while its plan has no file, the row has no `ref` or one that no longer matches exactly one heading, or it has no row brief; `tasklog gaps $PLAN` lists every row that lacks one. `tasklog state` prints `not fan-ready` for an open row missing est or owns: size it before it can batch. It runs every row at opus/high until `--effort` says otherwise (§ Model tiers).
 
@@ -165,7 +170,7 @@ Guard: a `$FAN/plan.md` whose plan has any row not `landed`/`dropped` → stop a
    gh issue create --title "<title in voice>" --body-file "$SP/issue-NN.md" [--label <measured>]
    ```
 
-6. Write `plan.md` first, with `fan-<lane>` on Refs' `tasklog` line, the `issues:` line, and a `## Tasks` section holding one `### <code> <slug>` heading per row, its goal and why in a line each under it: each row's `ref` is its `<code> <slug>`. Then `tasklog plan add fan-<lane> --path $FAN/plan.md --title "<goal>"` unless `tasklog plan list all` already lists `fan-<lane>`, a lane's earlier goal, which this one reuses; `<lane>` is `${FAN##*/}`, whole, so no two lanes share a plan. Write each row into it, briefed, then sized with its `--ref` (§ State), code `T1`, `T2`, … (the issue number when `issues: yes`). `tasklog` exits 2 when no log owns this repo's origin: stop and say so; fan runs only on tasklog rows. Fall through to Fan out.
+6. Write `plan.md` first, with `fan-<lane>` on Refs' `tasklog` line, the `issues:` and `walk:` lines, and a `## Tasks` section holding one `### <code> <slug>` heading per row, its goal and why in a line each under it: each row's `ref` is its `<code> <slug>`. Then `tasklog plan add fan-<lane> --path $FAN/plan.md --title "<goal>"` unless `tasklog plan list all` already lists `fan-<lane>`, a lane's earlier goal, which this one reuses; `<lane>` is `${FAN##*/}`, whole, so no two lanes share a plan. Write each row into it, briefed, then sized with its `--ref` (§ State), code `T1`, `T2`, … (the issue number when `issues: yes`). `tasklog` exits 2 when no log owns this repo's origin: stop and say so; fan runs only on tasklog rows. Fall through to Fan out.
 
 ## Adopt - `/fan --plan <slug>`, or `/fan` with no `$FAN/plan.md`
 
@@ -175,7 +180,7 @@ A plan another session wrote into `tasklog` (`/ftl`, a plan file, a seed) become
 1. `tasklog show <slug> --json`; no row → stop and say so. Measure Voice if the block is missing.
 2. `planned` rows are this lane's `ready` work. Rows in `building` or `review` are another session's work in flight: list them and leave them to it; `others` already carries them. `blocked` rows stay out until the user says the block is cleared, then the head writes them back to `planned`. A dep is satisfied when its row is `merged` or `dropped`.
 3. `tasklog gaps <slug>`. A row it lists as missing the plan file, `ref` or `brief` is out: list it with what it lacks and leave it; nothing here writes them for a row that exists, and `tasklog state` refuses to move it to `building`. No row left → stop and say so. A row missing only `est` or `owns`: size it from `tasklog brief <slug> <code>` and the code. Write them back (§ State). *(issues: yes)* A row missing `issue`: Plan steps 3 and 5 for it — reuse or create the issue in Voice, approval-gated — then write `--issue` back. Rows that already carry `issue` are the cue to ask (§ Issues); `no` leaves the numbers in tasklog untouched and unused.
-4. Checkpoint: show the table (`tasklog show <slug>`), one OK. Write `plan.md` with Refs' `tasklog` line set to `<slug>` and the `issues:` line, so workers log to the rows that already exist. Fall through to Fan out.
+4. Checkpoint: show the table (`tasklog show <slug>`), one OK. Write `plan.md` with Refs' `tasklog` line set to `<slug>` and the `issues:` and `walk:` lines, so workers log to the rows that already exist. Fall through to Fan out.
 
 ## Fan out - `/fan`, `/fan NN [MM ..]`
 

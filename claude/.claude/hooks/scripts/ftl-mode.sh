@@ -32,7 +32,9 @@ args="${args#"${args%%[![:space:]]*}"}"
 args="${args%"${args##*[![:space:]]}"}"
 # The dispatch in skills/ftl/SKILL.md. ftl-last holds this invocation's mode,
 # help included, for skills/ftl/load.py. Help leaves ftl-mode alone: it runs
-# nothing, so the session is still doing whatever it was.
+# nothing, so the session is still doing whatever it was. A trailing --walk
+# turns on Ship's walk gate and leaves the mode as the rest names it.
+args="${args% --walk}"
 case "$args" in
   --help|help|-h)   mode=help ;;
   "")               mode=check ;;

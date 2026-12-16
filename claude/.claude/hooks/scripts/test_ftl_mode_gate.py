@@ -94,7 +94,8 @@ class Gate(unittest.TestCase):
         self.check(["claude-review -C /w --yes", "git push -u origin b", "gh pr create --title t"], "defer")
 
     def test_every_ship_spelling_is_a_ship_mode(self):
-        for i, args in enumerate(["ship", '"task" --ship', "--row plan-a T3 --ship", "--row plan-a T3 ship"]):
+        for i, args in enumerate(["ship", '"task" --ship', "--row plan-a T3 --ship", "--row plan-a T3 ship", "ship --walk",
+                                  '"task" --ship --walk', "--row plan-a T3 --ship --walk", "--row plan-a T3 ship --walk"]):
             with self.subTest(args=args):
                 session = f"s{i}"
                 self.start(args, session)
@@ -120,7 +121,8 @@ class Gate(unittest.TestCase):
 
     def test_loader_prints_the_files_the_recorded_mode_runs(self):
         for i, (args, want) in enumerate([("ship", ["check.md", "ship.md"]), ('"task" --ship', ["check.md", "ship.md"]),
-                                          ("", ["check.md"]), ('"task"', []), ("--row plan-a T3", [])]):
+                                          ("", ["check.md"]), ('"task"', []), ("--row plan-a T3", []),
+                                          ("ship --walk", ["check.md", "ship.md"]), ('"task" --ship --walk', ["check.md", "ship.md"])]):
             with self.subTest(args=args):
                 session = f"l{i}"
                 self.start(args, session)

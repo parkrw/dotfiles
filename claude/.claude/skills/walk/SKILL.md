@@ -21,6 +21,8 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
   /walk <branch>        that branch
   /walk <PR#>           that PR
   /walk --base <ref>    against <ref>
+  /walk --gate <branch> no steps and no human: the panel and table, then
+                        walk: PASS or FAIL; /ftl ship --walk runs it
   /walk --help          show this help
 
   At each step: ok · ? <question> · back · skip · stop
@@ -31,6 +33,14 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block below verb
 # Walk (`/walk`)
 
 Read-only: no edits, commits or GitHub writes. The only writes are tasklog `decide` and `finding` entries, each after the user says yes.
+
+## Gate - `/walk --gate <branch>`
+
+`/ftl ship --walk` runs it with no human at the pane: no steps, no prompt line, no questions and no tasklog writes.
+
+1. Gather steps 1 and 2 for `<branch>`. No branch, the default branch or a detached HEAD: print `walk: error - no branch to judge` and stop.
+2. When `~/.claude/review-ledger/prereview/<repo>-<branch>-panel.md` exists, `/ftl` Orient step 6 saved it before the first edit: take its voices, print `panel: reused <path>`, and spawn no subagent, so every gate on the branch judges against the same voices. Otherwise run Gather step 3. Fill the table, middle column `Branch state`, from `git diff <base>...<head>`, and the `Best:` line. Print the voices, the table and `Best:`.
+3. A gap fails the gate when it is Med or High, this branch introduced it, it lies inside the row's `owns` (every path, without a row), and closing it reverses no settled decision: the brief or the plan's decisions. Print `walk: PASS` or `walk: FAIL <n>`, then `gap: <suggestion> - <risk> - <the change that closes it, file:line>` for each failing gap, then `note: <suggestion> - <gap>` for every other gap. Stop.
 
 ## Gather
 

@@ -4,7 +4,7 @@
 
 Fetch, check, commit, integrate, review, fix, repeat, until the reviewer passes the diff; then push, open the PR and wait for green. Ship runs every local git write itself, in the worktree resolved in step 1; the write gate allows them without a prompt.
 
-The order is fixed: the diff's related tests pass, run through `suite` as Check step 2 says, then `claude-review`, then the push, then the PR. Ship never runs the full suite: an integration, a review fix and a CI fix each run the tests related to what they changed, as steps 3a, 4 and 6 say, and CI runs the full suite on the push. A push that skips the review meets it anyway: where the review gate is live, pre-push denies a branch diff without a passing review.
+The order is fixed: the diff's related tests pass, run through `suite` as Check step 2 says, then `claude-review`, then, with `--walk`, the walk gate (step 4a), then the push, then the PR. Ship never runs the full suite: an integration, a review fix and a CI fix each run the tests related to what they changed, as steps 3a, 4 and 6 say, and CI runs the full suite on the push. A push that skips the review meets it anyway: where the review gate is live, pre-push denies a branch diff without a passing review.
 
 Ship integrates the default branch itself (step 3a), once, before the review, resolves conflicts, then pushes and opens a PR ready for review, since CI may skip a draft. Step 6 then waits for CI and fixes what it reports, then prints the squash-merge command; the human merges.
 
@@ -97,6 +97,16 @@ After round 10 with findings still open, or a round where every finding is wrong
 
 However the loop ends, when a fix was committed since round 1, rerun on HEAD Check step 2's related tests for the whole branch diff, as `suite <runner> <files>`, in the background - never the full suite. They pass: hand off. An id listed as `KNOWN RED` that fails again is the flake: report it and do not chase it. A failure this diff did not cause: hand off with it, as Check step 2 says. Otherwise fix each failure as a finding, commit, and start round N+1, since the commit changed the diff the last round approved. Past round 10, print the failures with the open findings and hand off anyway.
 
+## 4a. Walk gate
+
+Only when the arguments end in `--walk`, and only once step 4's loop has ended on a `review-branch: PASS` with its last related tests passing; step 4's other endings go to step 5 unwalked. Step 6's reruns of step 4 skip it: the PR exists. Walk 1 of at most 3:
+
+Invoke the `walk` skill with the Skill tool, args `--gate <branch>`. It ends with `walk: PASS`, `walk: FAIL <n>` or `walk: error`, then its `gap:` and `note:` lines. Under `--row`, log the verdict line and its `gap:` lines as `tasklog event <plan> <code> note -`, prefixed `walk N/3`, so a resumed session knows the count.
+
+- `walk: PASS`: each `note:` line becomes a `Your calls` line, `walk: <note>`. Go to step 5.
+- `walk: FAIL` on walk 1 or 2: print `walk reloop N/2: <n> gaps`. Fix each `gap:` line in `"$worktree"` as step 4 fixes a finding - as a class, in the layer `Best:` names, with the test that fails without it - commit, and run step 4's review loop again from round 1 with a fresh 10-round cap, without the pre-review, ponytail and outside-diff subagents, which grade round 1 alone. When it passes, walk again.
+- `walk: FAIL` on walk 3, or `walk: error`: stop. Each open `gap:` line, or the error, is a `Your calls` line, `walk: <line>`, and step 5 does not push.
+
 ## 5. Hand off
 
 Before Ship pushes or prints the block below, write the PR body with the Write tool to Check step 7's `<body-file>`. The body ends with `Disputed findings` when step 4 judged any wrong - every `disputed:` line of the row's `tasklog brief`, earlier sessions' among them - and `Closes #N` when it finishes an issue. It never mentions conflicts, their resolution, or the rebase or merge: integration is plumbing, not the change. Every `gh pr create` reads it with `--body-file`: finding text carries apostrophes and backticks that a quoted `--body` breaks on.
@@ -106,7 +116,7 @@ No fetch, no second rebase or merge and no re-review: push the branch as reviewe
 - `git -C <worktree> push -u origin <branch>`, then `cd <worktree> && gh pr create --title '<title>' --body-file <body-file>`. Literal paths. Single-quote the title; one with an apostrophe goes in double quotes and carries no `$` or backtick. No `--draft`: a draft is the human's call, and CI may run nothing on one.
 - Go on to step 6 with the URL `gh pr create` printed.
 
-Do not push when the loop stopped with findings open (round 10, or every finding judged wrong), a `NEW RED` stands, step 3a stopped, or the gate or pre-push refuses. Print Check step 7's `Your calls` block, then the block below for the human, placeholders filled, and nothing else - no smell line, no summary. The human pastes it into a shell that sits in some other directory and has no `$worktree`, so every path is a literal absolute path and the block opens with `cd`.
+Do not push when the loop stopped with findings open (round 10, or every finding judged wrong), a `NEW RED` stands, step 3a or step 4a stopped, or the gate or pre-push refuses. Print Check step 7's `Your calls` block, then the block below for the human, placeholders filled, and nothing else - no smell line, no summary. The human pastes it into a shell that sits in some other directory and has no `$worktree`, so every path is a literal absolute path and the block opens with `cd`.
 
 ```
 cd <worktree>

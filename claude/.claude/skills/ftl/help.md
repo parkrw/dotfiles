@@ -48,6 +48,11 @@
   /ftl <task> --ship
                   orient, build, then ship; stops only
                    for a decision the build cannot make alone
+  ... --walk      on any ship form: once the review loop passes,
+                   /walk --gate sets the branch against the
+                   approach panel's Best; a Med or High gap the
+                   branch caused is fixed and the review loop
+                   reruns; at most 3 walks before the PR opens
   /ftl --row <plan> <code> [--ship | ship]
                   the task is that tasklog row: its plan section
                    and brief; writes stay inside its owns; every
