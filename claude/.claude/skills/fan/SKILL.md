@@ -51,6 +51,10 @@ Two invariants hold in every mode:
 
 All repo rules and the user's git gates apply. This skill sequences them and never relaxes them. `$SP` below is this session's scratchpad directory.
 
+## Remote control
+
+The head runs under remote control; workers do not. First, in every mode but help: `$CLAUDE_CODE_BRIDGE_SESSION_ID` empty and `$TMUX_PANE` set → `tmux send-keys -t "$TMUX_PANE" -l /remote-control; sleep 1; tmux send-keys -t "$TMUX_PANE" Enter`. Claude Code runs it mid-turn, and the head's successor keeps it through `spawn`.
+
 ## State
 
 ```bash
