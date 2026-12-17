@@ -67,11 +67,11 @@ The seed lives in a file, and the new session gets one line pointing at it, neve
 Launch with **no positional prompt** — a seed passed as a command argument is
 swallowed by tmux's argument handling and the session sits idle at an empty
 prompt, with nothing erroring. `-P -F` prints the new pane's id and the window
-target for verification:
+target for verification. When `$CLAUDE_CODE_BRIDGE_SESSION_ID` is set, this session runs under remote control: add `--remote-control '<basename of $dir>'` to the `claude` command, in both forms below, so the new session joins it; unset, leave it out.
 
 ```bash
 read -r pane target <<<"$(tmux new-window -P -F '#{pane_id} #{session_name}:#{window_index}' \
-  -n cc -c "$dir" "claude --model '<model-id>' --effort <effort>")"   # per the rule above; drop --effort if unknown
+  -n cc -c "$dir" "claude [--remote-control '<name>'] --model '<model-id>' --effort <effort>")"   # per the rules above; drop --effort if unknown
 ```
 
 Then deliver the pointer by tmux buffer, which has no quoting surface:
@@ -88,7 +88,7 @@ Under `--pane`, split this session's window instead; the target is the same wind
 
 ```bash
 read -r pane target <<<"$(tmux split-window -P -F '#{pane_id} #{session_name}:#{window_index}' \
-  -t "$TMUX_PANE" -c "$dir" "claude --model '<model-id>' --effort <effort>")"
+  -t "$TMUX_PANE" -c "$dir" "claude [--remote-control '<name>'] --model '<model-id>' --effort <effort>")"
 ```
 
 - Like `prefix + c`, this switches focus to the new window or pane — that is
