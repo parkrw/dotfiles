@@ -33,7 +33,7 @@ stow nvim tmux scripts markdownlint codex karabiner zsh git
 
 ### zsh / oh-my-zsh
 
-`zsh/` carries `.zshrc`, `.zprofile`, and `.p10k.zsh`. `omz/` carries only the
+`zsh/` carries `.zshenv`, `.zshrc`, `.zprofile`, and `.p10k.zsh`. `omz/` carries only the
 hand-written files under `$ZSH_CUSTOM` (`~/.oh-my-zsh/custom/`) — oh-my-zsh
 itself, its bundled examples, and third-party plugins are upstream checkouts and
 are **not** in this repo. `~/.oh-my-zsh` must exist as a real directory before
