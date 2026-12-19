@@ -44,6 +44,8 @@ Then grep the body of every doc, `git grep -n -w -e '<name>' -- '*.md'`, for eac
 
 A doc line this diff adds states the rule, not the list of callers or cases that follow it: a list goes stale the next time a caller changes. An existing list that has to change is rebuilt from a grep of the callers, not from memory.
 
+A line this diff adds to a doc that says every, each, all, always, never, only, no or none claims every case the code meets: `git diff --cached -U0 -- '*.md' | grep -inE '^\+.*\b(every|each|all|always|never|only|no|none)\b'`. Each hit prints `doc claim: <path:line> - <file:line>`, the code line that holds the claim in every case. Code that holds it only under a condition - one item listed, a platform that cannot mount, a reader without the right - gets the condition named in the sentence instead.
+
 ## 4. Code and prose spot check
 
 - No comment in source except a tool directive (`eslint-disable`, `@ts-`, `prettier-ignore`) and what the repo's rules file requires. A test comment adds only the mechanism, or what breaks without it. A behavior claim becomes a test; a road not taken goes in the owning doc.
