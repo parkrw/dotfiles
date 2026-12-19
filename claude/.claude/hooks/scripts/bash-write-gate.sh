@@ -212,7 +212,7 @@ git_local_ok(){ # $1 = segment
     reset)     ! has_opt "$args" '--hard|--merge' ;;
     switch)    ! has_opt "$args" '-[a-zA-Z]*f[a-zA-Z]*|--force|--discard-changes' ;;
     restore)   has_opt "$args" '-S|--staged' && ! has_opt "$args" '-W|--worktree' ;;
-    stash)     ! echo "$args" | grep -Eq '^(drop|clear)([[:space:]]|$)' ;;
+    stash)     ! echo "$args" | grep -Eq '^clear([[:space:]]|$)' ;;
     worktree)  ! { echo "$args" | grep -Eq '^remove([[:space:]]|$)' && has_opt "$args" '-[a-zA-Z]*f[a-zA-Z]*|--force'; } ;;
     submodule) ! has_opt "$args" '-[a-zA-Z]*f[a-zA-Z]*|--force' ;;
     *) return 1 ;;

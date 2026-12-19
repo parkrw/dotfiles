@@ -73,6 +73,8 @@ check "worktree add onto existing path allowed"   "$T/repoC" "git worktree add -
 check "worktree add of a taken branch allowed"    "$T/repoC" "git worktree add -b taken $T/repoC-taken HEAD"          allow
 check "worktree add off a remote ref allowed"     "$T/repoC" "git worktree add -b wt-new $T/repoC-wt-new origin/main" allow
 check "worktree add then remove --force asks"     "$T/repoC" "git worktree add -b wt-new $T/repoC-wt-new HEAD && git worktree remove --force $T/exists" ask
+check "stash drop allowed"                        "$T/repoC" "git stash drop stash@{0}"                              allow
+check "stash clear asks"                          "$T/repoC" "git stash clear"                                       ask
 
 # In a repo with changelog fragments, the PR title is the branch's fragment
 # line, word for word, at most 50 characters.
