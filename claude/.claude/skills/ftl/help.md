@@ -37,7 +37,8 @@
                    in a loop - run each runtime proof's test,
                    fix each finding it does not refute as a class,
                    rerun the checks and the fix's related tests,
-                   commit, re-review - until a PASS; only tests
+                   commit, re-review - until a PASS, which minors
+                   alone allow and the PR body lists; only tests
                    related to the diff run, never the full
                    suite, which CI runs on the push;
                    then push and open a PR ready for review, even
