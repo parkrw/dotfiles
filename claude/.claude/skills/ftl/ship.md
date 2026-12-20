@@ -78,7 +78,7 @@ Every round, and every review Ship runs after a CI fix, uses exactly this comman
 
 Run it in the background and wait for it; a review takes minutes and a foreground timeout would kill it mid-run. It prints the report, then a `review-branch: PASS` or `FAIL` line naming the report file.
 
-- `review-branch: PASS`: `## Findings` lists no blocker or major and the loop is done. The approval the push needs is keyed to this diff's hash, so a minor it lists ships unfixed and goes in the PR body's `Minor findings` section; a FAIL round's minors get fixed with its majors. `## Adjacent smells` never counts: it is advisory, outside the diff, and not this PR's to fix.
+- `review-branch: PASS`: `## Findings` is `none` and the loop is done - a `VERDICT: PASS` that lists any finding, minors included, is a FAIL and gets fixed like one; the approval the push needs is keyed to this diff's hash. `## Adjacent smells` never counts: it is advisory, outside the diff, and not this PR's to fix.
 - `already approved`: this exact diff passed earlier. Read the report file (`~/.claude/hooks/state/review-branch-<key>.md`); its `diff sha256` matches the one printed: treat it as this round's `VERDICT: PASS`.
 - Anything else: print `round N: <count> findings`. The reviewer writes a runtime finding's test but never runs it, so run it before fixing anything. For each `Proof: runtime` finding, paste its test into the test file its neighbors use and run that file at HEAD. Adapt only the harness - imports, fixtures, render helpers - never the input or the expected value. Print `proof <path:line>: confirmed|disputed|unrun`:
   - The assertion on the proof's expected value fails: confirmed. Keep the test; it is the finding's regression test.
@@ -109,7 +109,7 @@ Invoke the `walk` skill with the Skill tool, args `--gate <branch>`. It ends wit
 
 ## 5. Hand off
 
-Before Ship pushes or prints the block below, write the PR body with the Write tool to Check step 7's `<body-file>`. The body ends with `Minor findings` when the passing review listed any - each `path:line - defect` as the report gives it - then `Disputed findings` when step 4 judged any wrong - every `disputed:` line of the row's `tasklog brief`, earlier sessions' among them - and `Closes #N` when it finishes an issue. It never mentions conflicts, their resolution, or the rebase or merge: integration is plumbing, not the change. Every `gh pr create` reads it with `--body-file`: finding text carries apostrophes and backticks that a quoted `--body` breaks on.
+Before Ship pushes or prints the block below, write the PR body with the Write tool to Check step 7's `<body-file>`. The body ends with `Disputed findings` when step 4 judged any wrong - every `disputed:` line of the row's `tasklog brief`, earlier sessions' among them - and `Closes #N` when it finishes an issue. It never mentions conflicts, their resolution, or the rebase or merge: integration is plumbing, not the change. Every `gh pr create` reads it with `--body-file`: finding text carries apostrophes and backticks that a quoted `--body` breaks on.
 
 No fetch, no second rebase or merge and no re-review: push the branch as reviewed, even when `<default>` has moved since step 3a.
 

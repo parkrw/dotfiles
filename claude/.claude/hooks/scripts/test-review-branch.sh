@@ -69,17 +69,10 @@ check "a review given no --effort runs at xhigh" "$(jq -r .effort "$HOME"/.claud
 
 for engine in claude codex; do
   reset
-  FAKE_VERDICT=PASS FAKE_FINDINGS=$'- `a.txt:1` — minor — wrong\n  Proof: otherwise — a.txt:1 "x"' review "$engine" minor
-  check "$engine: a PASS that lists only minors exits 0" $? 0
-  check "$engine: a PASS that lists only minors writes the sentinel" "$(sentinel_present)" yes
-  check "$engine: the ledger records it as PASS" "$(jq -r .verdict "$HOME"/.claude/review-ledger/runs/*.json | tail -1)" PASS
-  for listed in 'a.txt:1 — major — wrong' 'a.txt:1 — blocker — wrong' 'a.txt:1 — wrong'; do
-    reset
-    FAKE_VERDICT=PASS FAKE_FINDINGS=$'a.txt:2 — minor — wrong\n'"$listed" review "$engine" listed
-    check "$engine: a PASS that lists '$listed' exits 2" $? 2
-    check "$engine: a PASS that lists '$listed' writes no sentinel" "$(sentinel_present)" no
-    check "$engine: the ledger records '$listed' as FAIL" "$(jq -r .verdict "$HOME"/.claude/review-ledger/runs/*.json | tail -1)" FAIL
-  done
+  FAKE_VERDICT=PASS FAKE_FINDINGS='a.txt:1 — minor — wrong' review "$engine" listed
+  check "$engine: a PASS that lists a finding exits 2" $? 2
+  check "$engine: a PASS that lists a finding writes no sentinel" "$(sentinel_present)" no
+  check "$engine: the ledger records it as FAIL" "$(jq -r .verdict "$HOME"/.claude/review-ledger/runs/*.json | tail -1)" FAIL
 done
 
 # The second review starts while the first is still streaming and finishes
