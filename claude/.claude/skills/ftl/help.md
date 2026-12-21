@@ -30,10 +30,8 @@
                    --ff-only, then rebase if unpushed or merge if
                    pushed), resolve conflicts, run the tests the
                    integration could break, a Sonnet pre-review of
-                   the diff (past findings, edge cases, invariants)
-                   beside a separate ponytail-review subagent whose
-                   report is saved for grading, then
-                   claude-review (opus, xhigh)
+                   the diff (past findings, edge cases, invariants),
+                   then claude-review (opus, xhigh)
                    in a loop - run each runtime proof's test,
                    fix each finding it does not refute as a class,
                    rerun the checks and the fix's related tests,
