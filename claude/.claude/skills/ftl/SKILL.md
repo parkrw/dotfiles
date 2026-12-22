@@ -1,6 +1,6 @@
 ---
 name: ftl
-description: "Follow the leader: work in a repo someone else owns by its rules file, docs, CI and the lead's own commits, read at run time. `/ftl <task>` orients - enters a worktree when on the default branch or a detached HEAD, reads only the docs sections the task touches, and measures the lead's commit and CHANGELOG conventions. `/ftl` alone is the pre-handoff checklist and prints the push and gh commands for the human. `/ftl ship` commits, rebases or merges the default branch resolving conflicts, loops `claude-review` until it passes, pushes, opens a PR, fixes CI until GitHub allows the squash merge, then prints the merge command. `/ftl <task> --ship` does all of it in one go. Push and gh run only in ship. e.g. /ftl \"fix the logout redirect #301\", /ftl, /ftl ship, /ftl \"task\" --ship, /ftl --row fan-a1b2 T3 --ship, /ftl ship --walk, /ftl --help."
+description: "Follow the leader: work in a repo someone else owns by its rules file, docs, CI and the lead's own commits, read at run time. `/ftl <task>` orients - enters a worktree when on the default branch or a detached HEAD, reads only the docs sections the task touches, and finds the changelog format and the commands CI runs. `/ftl` alone is the pre-handoff checklist and prints the push and gh commands for the human. `/ftl ship` commits, rebases or merges the default branch resolving conflicts, loops `claude-review` until it passes, pushes, opens a PR, fixes CI until GitHub allows the squash merge, then prints the merge command. `/ftl <task> --ship` does all of it in one go. Push and gh run only in ship. e.g. /ftl \"fix the logout redirect #301\", /ftl, /ftl ship, /ftl \"task\" --ship, /ftl --row fan-a1b2 T3 --ship, /ftl ship --walk, /ftl --help."
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/load.py:*)
 ---
 
@@ -109,20 +109,14 @@ A memory holds the pointer to the plan and the human's decisions, and changes on
 - No human may be at this pane. Every stop - a question, a decision the build cannot make, a scope breach, a `NEW RED`, a refused `tasklog state` - writes `tasklog state <plan> <code> blocked`, then `tasklog event <plan> <code> blocked -` with the question or the reason on stdin, then waits; the answer arrives here and is logged as a `note`, and the work resumes with `tasklog state <plan> <code> building`.
 - At 25% of the context window, wind down; at 30%, read `tasklog brief <plan> <code>`, log every call, answer and fact of this session it lacks, write `tasklog event <plan> <code> progress -` (`done:`, `next:`, `stopped at:`, `open:`) and stop as above with `context ceiling`. A fresh `/ftl --row <plan> <code> --ship` resumes from it.
 
-## 3. The lead's conventions, measured
+## 3. Lead, changelog and commands
 
-Find the lead: `git shortlog -sn --no-merges HEAD | head -3`, the first name that is not `git config user.name` - the lead is never the human. Then, with `--author='<lead>' --no-merges`:
+Find the lead: `git shortlog -sn --no-merges HEAD | head -3`, the first name that is not `git config user.name` - the lead is never the human. Then:
 
 | Measure | Command | Record |
 | --- | --- | --- |
-| subjects | `git log --format=%s -60` | case, length range, prefix pattern, how an issue is closed |
-| bodies | `git log --format='%s%n%b%n---' -20` | prose or bullets, trailers, what a squash merge leaves |
-| footprint | `git log --format= --shortstat -30` | files per commit; whether tests, docs and the changelog entry land together |
 | changelog | `ls changelog.d`; `cat changelog.d/README.md`; `sed -n '1,30p' CHANGELOG.md`; `grep -oE '^- (fix\()?[a-z]+' CHANGELOG.md \| sort \| uniq -c \| sort -rn` | fragment directory and its spec, or its absence; line shape, scopes in use |
 | done | the rules file's commands, plus every command a pull-request job in `.github/workflows/*.yml` runs - read the files, since one `run: \|` block holds several - minus installs, deploys and publishes; with neither, `package.json` scripts or `Makefile` targets | the commands the checklist will run: a CI job the rules file leaves out still runs before the first review |
-| branches | `git branch -r --format='%(refname:short)' \| head -20` | the branch naming the lead pushes |
-
-If memory holds a profile of this lead, correct it where the measurement disagrees. If it holds none, write one.
 
 ## 4. State
 

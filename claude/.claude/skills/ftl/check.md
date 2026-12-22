@@ -60,14 +60,14 @@ A repo with `CHANGELOG.md` and no fragment tooling gets it set up first, as its 
 
 ## 6. Commit subject
 
-- Subject: the measured shape - case, length, prefix. It states what the reader can now rely on. Close the issue from the subject or the PR body the way the lead does.
+- Subject: the case, length and prefix of `git log --no-merges --format=%s -10 origin/HEAD`. It states what the reader can now rely on. The PR body closes the issue.
 - No commit body.
 - If CI judges the PR description, write the PR body under the repo's prose rules.
 - No `Co-authored-by`, no `Claude-Session`.
 
 ## 7. Hand off
 
-Run the local half yourself: `git switch -c <branch>` when on the default branch, named as measured in Orient step 3, then `git add <path>... && git commit -m '<subject>'`. A subject with an apostrophe goes in double quotes and carries no `$` or backtick. Write the PR body to `<body-file>` and take `<title>`, both defined below, then print the remote half for the human, placeholders filled in:
+Run the local half yourself: `git switch -c <branch>` when on the default branch, `<branch>` a 2-4 word kebab-case slug of the change, then `git add <path>... && git commit -m '<subject>'`. A subject with an apostrophe goes in double quotes and carries no `$` or backtick. Write the PR body to `<body-file>` and take `<title>`, both defined below, then print the remote half for the human, placeholders filled in:
 
 ```
 git push -u origin <branch>
