@@ -12,7 +12,7 @@ If `$ARGUMENTS` is exactly `--help`, `help`, or `-h`, print the block of `help.m
 
 Run from the repo root. Every step prints the line that shows its result, so the next step can rely on what is on screen. `$ARGUMENTS` starting `--row <plan> <code>` names a tasklog row as the task (§ 2b Row), and what follows is read as below: `--ship` runs Task to PR, `ship` runs Ship, nothing runs Orient. Otherwise, `$ARGUMENTS` of exactly `ship`, or the retired `ship --integrate`, runs Ship; empty runs Check; anything else ending in ` --ship` runs Task to PR with the rest as the task; anything else is the task for Orient. A trailing ` --walk` on a ship mode is read off first and turns on Ship step 4a, the walk gate.
 
-The modes past Orient live in files beside this one, in `${CLAUDE_SKILL_DIR}`. `load.py` prints the files the session's mode needs under Mode files at the end of this skill, from the mode `ftl-mode.sh` recorded, never from the arguments. A file the mode needs that is not printed there - the hook was off, or the mode changed - is read whole, from line 1, with the Read tool before the mode's first step. Then print `ftl files: <files>`:
+The modes past Orient live in files beside this one, in `${CLAUDE_SKILL_DIR}`. `load.py` prints the files the session's mode needs under Mode files at the end of this skill, from the mode `ftl-mode.sh` recorded, never from the arguments. A file the mode needs that is not printed there - the hook was off, or the mode changed - is read whole, from line 1, with the Read tool, one file per call, before the mode's first step. So is one printed there only as a preview (`Output too large`). Then print `ftl files: <files>`:
 
 - Help: `help.md`.
 - Orient: none.
@@ -103,7 +103,7 @@ A memory holds the pointer to the plan and the human's decisions, and changes on
 **Row** - `--row <plan> <code>`. The row already exists, planned and briefed; this run never writes its ref or brief.
 
 - `tasklog gaps <plan>` lists the code, or `tasklog brief <plan> <code>` prints `No row yet.`: stop, naming what is missing.
-- Otherwise print `tasklog brief <plan> <code>`. Its plan section and brief are the task, with the latest progress as the resume point; `plan:` is the file it names.
+- Otherwise print `tasklog brief <plan> <code>` in a call that prints nothing else; if its output is cut, read the saved file with the Read tool. Its plan section and brief are the task, with the latest progress as the resume point; `plan:` is the file it names.
 - `owns` is the write scope: write only inside its globs. A change needed outside them is a stop, not an edit. Before Ship's push, `git -C "$worktree" diff --name-only origin/HEAD...HEAD`; a file outside `owns` stops the push.
 - The branch is the row's `branch` when it has one; a worktree already on it is `worktree`. The row's `issue`, when set, is the issue the PR finishes; with none, the PR names no issue.
 - No human may be at this pane. Every stop - a question, a decision the build cannot make, a scope breach, a `NEW RED`, a refused `tasklog state` - writes `tasklog state <plan> <code> blocked`, then `tasklog event <plan> <code> blocked -` with the question or the reason on stdin, then waits; the answer arrives here and is logged as a `note`, and the work resumes with `tasklog state <plan> <code> building`.
@@ -170,4 +170,8 @@ For a task that needs no steer. One command from task to a PR whose CI is green.
 
 # Mode files
 
-!`"${CLAUDE_SKILL_DIR}/load.py" ${CLAUDE_SESSION_ID}`
+!`"${CLAUDE_SKILL_DIR}/load.py" ${CLAUDE_SESSION_ID} help.md`
+
+!`"${CLAUDE_SKILL_DIR}/load.py" ${CLAUDE_SESSION_ID} check.md`
+
+!`"${CLAUDE_SKILL_DIR}/load.py" ${CLAUDE_SESSION_ID} ship.md`

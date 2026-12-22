@@ -6,8 +6,9 @@
 # and `gh pr create` in a ship mode need check.md and ship.md.
 #
 # The mode is what ftl-mode.sh recorded for the session. A file is in context
-# when its first-line marker appears in the transcript after the latest
-# compaction: a Read result, or the skill's own expansion, carries it.
+# when its last-line marker appears in the transcript after the latest
+# compaction: a Read result, or the skill's own expansion, carries it. A preview
+# of the file's start does not.
 #
 # Fails OPEN: a crash, or no mode or transcript to judge, lets the command run.
 # Kill switch: touch ~/.claude/hooks/.no-ftl-mode-gate
@@ -115,7 +116,7 @@ def main():
     missing = [n for n in need if n not in in_context(transcript, need)]
     if missing:
         paths = " and ".join(f"{SKILL_DIR}/{n}" for n in missing)
-        reason = f"/ftl {mode}: read {paths} whole, from line 1, with the Read tool, then run this again."
+        reason = f"/ftl {mode}: read {paths} whole, from line 1, with the Read tool, one file per call, then run this again."
         json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                           "permissionDecisionReason": reason}}, sys.stdout)
 

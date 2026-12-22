@@ -1,5 +1,3 @@
-<!-- ftl-mode-file: ship.md -->
-
 # Ship - `/ftl ship`
 
 Fetch, check, commit, integrate, review, fix, repeat, until the reviewer passes the diff; then push, open the PR and wait for green. Ship runs every local git write itself, in the worktree resolved in step 1; the write gate allows them without a prompt.
@@ -151,3 +149,5 @@ Round 1 of at most 5. Run `pr-wait <url>` in the background and wait for it; CI 
 After a fix, conflict or merge: `git -C <worktree> push`, a fast-forward of the branch the PR tracks, then the next round. Do not push when step 4 stopped with findings open or a `NEW RED` stands; hand off as `3` does, with the open findings. When a later round judged a finding wrong, rewrite `<body-file>` with it and `gh pr edit <url> --body-file <body-file>`.
 
 After round 5 without a `0`, hand off as `3` does, listing each check still failing as `check - cause`.
+
+<!-- ftl-mode-file: ship.md -->

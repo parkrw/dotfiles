@@ -1,5 +1,3 @@
-<!-- ftl-mode-file: help.md -->
-
 ```
 /ftl - follow the leader: work the way the repo's lead does
 
@@ -57,3 +55,5 @@
                    stop is logged to the row
   /ftl --help     show this help
 ```
+
+<!-- ftl-mode-file: help.md -->

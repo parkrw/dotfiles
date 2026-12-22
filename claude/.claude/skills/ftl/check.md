@@ -1,5 +1,3 @@
-<!-- ftl-mode-file: check.md -->
-
 # Check - `/ftl`
 
 Every item is pass or fail with the output line that shows it. Do not hand off with an open item: fix it, or name it as left out and why.
@@ -88,3 +86,5 @@ Above the remote half, print `Your calls:` and under it every line this run prod
 - `reverses: <sha> <subject> - why: <reason>` when the diff deletes or undoes what another author committed in the last 30 days: `git log --since='30 days ago' --no-merges --format='%h %an %s' origin/HEAD -- <each file the diff deletes lines from>`, then compare. `<reason>` is the one the task or its issue states, or `none stated`.
 
 Then one line per adjacent smell found, and nothing else.
+
+<!-- ftl-mode-file: check.md -->

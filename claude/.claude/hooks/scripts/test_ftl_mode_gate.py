@@ -5,6 +5,7 @@
 #   python3 claude/.claude/hooks/scripts/test_ftl_mode_gate.py
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -15,15 +16,15 @@ MODE = os.path.join(HERE, "ftl-mode.sh")
 SKILL = os.path.join(HERE, "..", "..", "skills", "ftl")
 
 
-def first_line(name):
+def last_line(name):
     with open(os.path.join(SKILL, name)) as f:
-        return f.readline().rstrip("\n")
+        return f.read().rstrip("\n").rsplit("\n", 1)[-1]
 
 
 def read_result(name):
     """A transcript line holding a Read of the mode file, as Claude Code writes it."""
     return json.dumps({"type": "user", "message": {"role": "user", "content": [
-        {"type": "tool_result", "content": "1\t" + first_line(name) + "\n2\t\n3\t# ..."}]}})
+        {"type": "tool_result", "content": "1\t# ...\n2\t\n3\t" + last_line(name)}]}})
 
 
 COMPACT = json.dumps({"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"})
@@ -67,7 +68,7 @@ class Gate(unittest.TestCase):
 
     def test_mode_files_carry_the_marker_the_gate_looks_for(self):
         for name in ("check.md", "ship.md", "help.md"):
-            self.assertEqual(first_line(name), f"<!-- ftl-mode-file: {name} -->")
+            self.assertEqual(last_line(name), f"<!-- ftl-mode-file: {name} -->")
 
     def test_a_session_without_ftl_is_never_judged(self):
         self.check(["git commit -m x", "git push -u origin b", "claude-review -C /w --yes"], "defer")
@@ -114,10 +115,33 @@ class Gate(unittest.TestCase):
         self.check(["echo 'git commit -m x'", "claude-review-stats --json", "grep -n 'git push' f",
                     "cat > f <<'EOF'\ngit push\nEOF"], "defer")
 
+    def load_each(self, session):
+        """The output of each load.py command SKILL.md inlines."""
+        with open(os.path.join(SKILL, "SKILL.md")) as f:
+            names = re.findall(r'^!`"\$\{CLAUDE_SKILL_DIR\}/load\.py" \$\{CLAUDE_SESSION_ID\} (\S+)`$', f.read(), re.M)
+        outs = []
+        for name in names:
+            p = subprocess.run([os.path.join(SKILL, "load.py"), session, name], capture_output=True, text=True, env=self.env())
+            self.assertEqual(p.returncode, 0, p.stderr)
+            outs.append(p.stdout)
+        return outs
+
     def load(self, session):
-        p = subprocess.run([os.path.join(SKILL, "load.py"), session], capture_output=True, text=True, env=self.env())
-        self.assertEqual(p.returncode, 0, p.stderr)
-        return p.stdout
+        return "".join(self.load_each(session))
+
+    def test_each_inlined_command_fits_the_harness_output_limit(self):
+        for i, args in enumerate(["ship", "", "--help"]):
+            self.start(args, f"z{i}")
+            for out in self.load_each(f"z{i}"):
+                # Past 30,000 characters Claude Code inlines a 2 KB preview instead.
+                self.assertLess(len(out), 28000, out[:40])
+
+    def test_a_preview_of_a_mode_file_does_not_satisfy_the_gate(self):
+        self.start("ship")
+        previews = "".join("<persisted-output>\nOutput too large (32.3KB).\n" + out[:2000] + "\n...\n</persisted-output>\n"
+                           for out in self.load_each("s1") if out)
+        self.write_transcript([json.dumps({"type": "user", "message": {"role": "user", "content": previews}})])
+        self.check(["git commit -m x", "claude-review -C /w", "git push"], "deny")
 
     def test_loader_prints_the_files_the_recorded_mode_runs(self):
         for i, (args, want) in enumerate([("ship", ["check.md", "ship.md"]), ('"task" --ship', ["check.md", "ship.md"]),
@@ -127,7 +151,7 @@ class Gate(unittest.TestCase):
                 session = f"l{i}"
                 self.start(args, session)
                 out = self.load(session)
-                self.assertEqual([n for n in ("check.md", "ship.md", "help.md") if first_line(n) in out], want)
+                self.assertEqual([n for n in ("check.md", "ship.md", "help.md") if last_line(n) in out], want)
 
     def test_help_inlines_help_md_alone_and_leaves_the_session_mode(self):
         self.start("ship")
@@ -135,9 +159,9 @@ class Gate(unittest.TestCase):
             with self.subTest(args=args):
                 self.start(args)
                 out = self.load("s1")
-                self.assertIn(first_line("help.md"), out)
-                self.assertNotIn(first_line("check.md"), out)
-                self.assertNotIn(first_line("ship.md"), out)
+                self.assertIn(last_line("help.md"), out)
+                self.assertNotIn(last_line("check.md"), out)
+                self.assertNotIn(last_line("ship.md"), out)
         self.write_transcript([read_result("check.md")])
         self.check(["git push"], "deny")
 
