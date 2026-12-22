@@ -137,7 +137,16 @@ These win over the lead's habits.
 
 - Run local git writes yourself - `fetch`, `switch`, `branch`, `worktree add`, `stash`, `add`, `commit`, `pull --ff-only`, a local `rebase` or `merge` - and let the write gate allow, ask or deny. Never print one for the human to run. `push` and `gh` run only in Ship (`git push -u origin <branch>`, `gh pr create`, and Ship step 6's pushes); everywhere else, and for any force push, print the command for the human.
 - A question you hold a recommendation for is not asked: take the recommendation, carry on, and name it in the hand-off as `took: <choice> - <why>`, so the human can reverse it. Ask only when no option is clearly better, when the choice is an amount the Visual work rules (`~/.claude/rules/visual.md`, when that file exists) leave to the human, or when the next rule says to.
-- Before editing an existing test, `git blame` its lines. The lead's are never loosened, rewritten to accept less, or deleted, even when a brief says otherwise: change the code until the test passes as written. If it cannot, stop, name the test, what it pins and why the change breaks it, and ask. The same stop covers any test that gates accessibility, security or data integrity, even with a recommendation. Any other test the change contradicts is edited without asking, and the hand-off lists each one as `test changed: <path:line> - <why>`. Adding a test never asks.
+- Before editing an existing test, `git blame` its lines. Each edit is a hand-off line, `test changed: <path:line> - <why>`. Adding a test never asks.
+  - A test that gates accessibility, security or data integrity, whoever wrote it: stop before the edit, name the test, what it pins and why the change breaks it, and ask, even with a recommendation.
+  - The lead's: presume the test is right and the change is wrong. Change the code first. Edit, loosen or delete the test only after printing all four, each with its evidence; one that is missing or in doubt is a stop, as above.
+    1. What it pins and why the lead wrote it: `git show` the commit that added the lines, and read its issue or PR and the owning doc. A reason you cannot find is in doubt.
+    2. The sentence of the task, brief or ruling that asks for behavior the test forbids. A test that is red, flaky or in the way is no such sentence, and neither is a review finding.
+    3. The code changes tried or ruled out that would satisfy both, and why each fails.
+    4. What the edited test still catches: the smallest edit, as strict as before on everything the task does not change. Whatever it stops catching is named, and a deletion needs the behavior itself gone.
+
+    Its hand-off line is `test changed: <path:line> - lead's, <sha> - pinned <what> - <why> - no longer catches <what, or nothing>`.
+  - Any other test the change contradicts is edited without asking.
 - Stage named paths, from `git status --short`. Never `git add -A`, `git add .` or `commit -a`.
 - No `Co-authored-by` and no `Claude-Session` trailer.
 - API work, and ops on the hosts that run the repo's service, goes the way the lead would take it. Before choosing a solution, find how the lead handled the nearest case - `git log --author='<lead>' -S`/`-G` on the touched paths, their scripts and runbooks - and lean toward that over one of your own, as long as it adds no bug. Where the lead's way would produce a bug, take the correct fix and name it in the hand-off as `diverged from lead: <what> - <the bug>`.
