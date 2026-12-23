@@ -29,7 +29,7 @@ Orient step 0 and Ship step 1 run this.
 
 - `worktree=$(git rev-parse --show-toplevel)` and `branch=$(git branch --show-current)`. Print both.
 - Empty `branch` (detached HEAD) or `main`/`master`: create the worktree.
-  - `name`: a 2-4 word kebab-case slug of the change in the diff. Print it. `<parent>` is the repo's parent directory when it lies inside the session's working directories - the launch directory plus `permissions.additionalDirectories`, as the environment lists them - and `~/Developments/worktrees`, spelled as an absolute path, otherwise. `name` already a branch or `<parent>/<repo>-<name>` already exists: stop and ask.
+  - `name`: a 2-4 word kebab-case slug of the change in the diff, with no tasklog code in it (§ 5). Print it. `<parent>` is the repo's parent directory when it lies inside the session's working directories - the launch directory plus `permissions.additionalDirectories`, as the environment lists them - and `~/Developments/worktrees`, spelled as an absolute path, otherwise. `name` already a branch or `<parent>/<repo>-<name>` already exists: stop and ask.
   - `git worktree add -b <name> <parent>/<repo>-<name> HEAD`. `worktree` is that absolute path; `branch` is `name`.
   - Uncommitted work in the original checkout: carry it over, tracked then untracked - `git diff --binary HEAD | git -C "$worktree" apply --index`, then `git ls-files -z -o --exclude-standard | rsync -a --from0 --files-from=- ./ "$worktree"/`. Either fails: stop, and leave both checkouts as they are.
   - Never clean the original checkout. Its copy of the changes stays; the hand-off tells the human to discard it once the worktree is verified, with the restore and clean line: `git -C <original-checkout> restore --staged --worktree . && git -C <original-checkout> clean -fd`. It discards work, so it stays the human's.
@@ -149,6 +149,7 @@ These win over the lead's habits.
   - Any other test the change contradicts is edited without asking.
 - Stage named paths, from `git status --short`. Never `git add -A`, `git add .` or `commit -a`.
 - No `Co-authored-by` and no `Claude-Session` trailer.
+- A tasklog code (`T1`, `L4`) or plan slug is private: never in a branch, worktree, commit, changelog fragment or its file name, or PR. A branch that already carries one keeps its name.
 - API work, and ops on the hosts that run the repo's service, goes the way the lead would take it. Before choosing a solution, find how the lead handled the nearest case - `git log --author='<lead>' -S`/`-G` on the touched paths, their scripts and runbooks - and lean toward that over one of your own, as long as it adds no bug. Where the lead's way would produce a bug, take the correct fix and name it in the hand-off as `diverged from lead: <what> - <the bug>`.
 - Repo-tracked Claude config (`.claude/`, `CLAUDE.md`, skills) is the lead's decision. Tooling lives in `~/.claude/` and the untracked `.claude/settings.local.json`.
 - An expected value for a computed style, DOM default or runtime-specific output comes from a run in the runtime the test uses - jsdom through `node -e`, a browser through a Playwright `evaluate` - never from memory. The hand-off names the run.
