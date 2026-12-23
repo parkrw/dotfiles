@@ -172,6 +172,16 @@ class Run(Case):
         self.assertEqual(code, 3)
         self.assertIn("suite: exit 3, 0 new, 0 known, waited 0s", out)
 
+    def test_the_log_it_names_holds_the_whole_output(self):
+        out = self.suite("echo", "hello")[1]
+        with open(re.search(r"(?m)^suite: log (.+)$", out).group(1)) as f:
+            self.assertEqual(f.read(), "hello\n")
+
+    def test_a_vitest_command_prints_its_timings_unless_it_picks_a_reporter(self):
+        self.assertIn("vitest run --reporter=default\n", self.suite("echo", "vitest", "run")[1])
+        self.assertIn("vitest --reporter=dot\n", self.suite("echo", "vitest", "--reporter=dot")[1])
+        self.assertIn("node --test\n", self.suite("echo", "node", "--test")[1])
+
     def test_a_missing_command_exits_127_and_frees_the_slot(self):
         self.assertEqual(self.suite("no-such-command-xyz")[0], 127)
         self.assertFalse(os.path.exists(self.slot))
@@ -258,8 +268,8 @@ class Shuffled(Case):
     def test_a_green_vitest_run_is_rerun_shuffled_on_two_workers(self):
         code, out = self.suite("--shuffled", self.vitest(), "run", "a.test.js")
         self.assertEqual(code, 0)
-        self.assertIn("ran: run a.test.js\n", out)
-        self.assertIn("ran: run a.test.js --sequence.shuffle --maxWorkers=2\n", out)
+        self.assertIn("ran: run a.test.js --reporter=default\n", out)
+        self.assertIn("ran: run a.test.js --reporter=default --sequence.shuffle --maxWorkers=2\n", out)
 
     def test_a_red_shuffled_pass_is_the_exit_code(self):
         code, out = self.suite("--shuffled", self.vitest(fail_when="shuffle"), "run", "a.test.js")

@@ -12,6 +12,9 @@
 # teed to ~/.local/state/claude/suite/<ts>-<repo>-<pid>.log, failing test ids are
 # sorted by `tasklog flake match` into KNOWN RED (with its sighting count) and NEW RED, and the run is
 # recorded in tasklog's suite_runs. The exit code is the command's own.
+#
+# vitest hides passing tests from an agent, so a vitest command that picks no
+# reporter gets the default one, whose timings the slow-tests hook reads.
 import datetime
 import os
 import re
@@ -197,6 +200,8 @@ def main(argv):
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
     repo = os.path.basename(re.sub(r"/\.git$", "", common) if common else worktree)
     cmd = " ".join(argv)
+    if any("vitest" in a for a in argv) and not any(a.startswith("--reporter") for a in argv):
+        argv = argv + ["--reporter=default"]
 
     os.makedirs(locks, exist_ok=True)
     os.makedirs(logs, exist_ok=True)
@@ -273,6 +278,7 @@ def main(argv):
                        capture_output=True)
     except Exception as e:
         say(f"suite: reporting failed: {e}")
+    print(f"suite: log {log}")
     print(f"suite: exit {code}, {new} new, {known} known, waited {wait_ms // 1000}s", flush=True)
     return code
 
